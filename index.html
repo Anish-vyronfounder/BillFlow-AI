@@ -1,0 +1,1650 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f8fafc" />
+    <meta
+      name="description"
+      content="BillFlow AI turns invoices and receipts into organized, searchable expense records."
+    />
+    <title>BillFlow AI — Invoice & GST Automation</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        color-scheme: light;
+        --canvas: #f8fafc;
+        --surface: #fff;
+        --surface-subtle: #f8fafc;
+        --line: #e2e8f0;
+        --line-strong: #cbd5e1;
+        --ink: #0f172a;
+        --muted: #64748b;
+        --subtle: #94a3b8;
+        --indigo: #4f46e5;
+        --indigo-dark: #4338ca;
+        --indigo-pale: #eef2ff;
+        --green: #10b981;
+        --green-dark: #047857;
+        --green-pale: #ecfdf5;
+        --amber: #b45309;
+        --amber-pale: #fffbeb;
+        --red: #b91c1c;
+        --red-pale: #fef2f2;
+        --shadow-card: 0 1px 2px rgb(15 23 42 / 3%), 0 8px 22px rgb(15 23 42 / 3%);
+        --shadow-modal: 0 24px 70px rgb(15 23 42 / 18%);
+        font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+
+      * { box-sizing: border-box; }
+      body {
+        min-width: 320px;
+        margin: 0;
+        overflow-x: clip;
+        background:
+          radial-gradient(ellipse at 48% -14%, rgb(224 231 255 / 54%), transparent 50%),
+          var(--canvas);
+        color: var(--ink);
+      }
+      button, input { font: inherit; }
+      button { color: inherit; }
+      button:focus-visible, a:focus-visible, input:focus-visible {
+        outline: 3px solid rgb(99 102 241 / 35%);
+        outline-offset: 3px;
+      }
+      a { color: inherit; }
+      .tabular { font-variant-numeric: tabular-nums lining-nums; }
+      .app-shell { width: min(1192px, calc(100% - 48px)); margin: 0 auto; }
+
+      .topbar {
+        height: 74px;
+        border-bottom: 1px solid rgb(226 232 240 / 75%);
+        background: rgb(255 255 255 / 75%);
+        backdrop-filter: blur(14px);
+      }
+      .topbar-inner { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+      .brand { display: flex; align-items: center; gap: 11px; min-width: 0; text-decoration: none; }
+      .brand-mark {
+        display: grid;
+        width: 38px;
+        height: 38px;
+        flex: 0 0 auto;
+        place-items: center;
+        color: #fff;
+        border-radius: 12px;
+        background: linear-gradient(145deg, #6366f1, #4338ca);
+        box-shadow: 0 5px 12px rgb(79 70 229 / 20%);
+      }
+      .brand-copy { display: flex; align-items: center; gap: 11px; min-width: 0; }
+      .brand-name { font: 800 17px/1 "Manrope", sans-serif; letter-spacing: -0.65px; white-space: nowrap; }
+      .brand-tag {
+        padding: 6px 9px;
+        border: 1px solid #e8eaff;
+        border-radius: 999px;
+        background: #f7f7ff;
+        color: #5552b8;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: .01em;
+        white-space: nowrap;
+      }
+      .topbar-actions { display: flex; align-items: center; gap: 18px; }
+      .demo-control { display: flex; align-items: center; gap: 9px; color: #475569; font-size: 12px; font-weight: 600; white-space: nowrap; }
+      .switch {
+        position: relative;
+        width: 38px;
+        height: 22px;
+        padding: 0;
+        border: 0;
+        border-radius: 99px;
+        background: #cbd5e1;
+        cursor: pointer;
+        transition: background .2s ease;
+      }
+      .switch::after {
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: white;
+        box-shadow: 0 1px 2px rgb(15 23 42 / 20%);
+        content: "";
+        transition: transform .2s ease;
+      }
+      .switch[aria-checked="true"] { background: var(--indigo); }
+      .switch[aria-checked="true"]::after { transform: translateX(16px); }
+      .button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 38px;
+        padding: 0 13px;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        background: #fff;
+        color: #334155;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background .16s ease, border-color .16s ease, transform .16s ease;
+        white-space: nowrap;
+      }
+      .button:hover { border-color: var(--line-strong); background: #f8fafc; }
+      .button:active { transform: translateY(1px); }
+      .button-primary {
+        border-color: var(--indigo);
+        background: var(--indigo);
+        color: #fff;
+        box-shadow: 0 2px 4px rgb(79 70 229 / 17%);
+      }
+      .button-primary:hover { border-color: var(--indigo-dark); background: var(--indigo-dark); }
+      .button-primary:disabled { border-color: #a5b4fc; background: #a5b4fc; cursor: not-allowed; }
+      .button-quiet { border-color: transparent; background: transparent; }
+      .button-quiet:hover { border-color: var(--line); background: #fff; }
+      .button-small { min-height: 32px; padding: 0 10px; font-size: 11px; }
+      .button-link { min-height: unset; padding: 0; border: 0; background: none; color: var(--indigo); font-size: 11px; }
+      .button-link:hover { border: 0; background: none; color: var(--indigo-dark); text-decoration: underline; }
+      .icon { width: 16px; height: 16px; flex: 0 0 auto; }
+
+      main { padding: 37px 0 54px; }
+      .hero-topline { display: flex; align-items: center; gap: 8px; margin-bottom: 15px; color: #514bd3; font-size: 11px; font-weight: 700; }
+      .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px #d1fae5; }
+      h1 {
+        max-width: 800px;
+        margin: 0;
+        font: 800 clamp(30px, 4vw, 43px)/1.16 "Manrope", sans-serif;
+        letter-spacing: -1.9px;
+      }
+      .hero-description { max-width: 785px; margin: 13px 0 25px; color: var(--muted); font-size: 14px; line-height: 1.75; }
+      .hero-description strong { color: #475569; font-weight: 600; }
+
+      .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; margin-bottom: 22px; }
+      .kpi-card {
+        position: relative;
+        min-height: 98px;
+        padding: 17px 19px;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface);
+        box-shadow: var(--shadow-card);
+      }
+      .kpi-top { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 11px; font-weight: 600; }
+      .kpi-icon { display: grid; width: 29px; height: 29px; place-items: center; border-radius: 9px; background: #f1f5f9; color: #64748b; }
+      .kpi-card:nth-child(2) .kpi-icon { background: var(--green-pale); color: var(--green-dark); }
+      .kpi-card:nth-child(3) .kpi-icon { background: var(--indigo-pale); color: var(--indigo); }
+      .kpi-value { margin-top: 8px; font: 800 21px/1 "Manrope", sans-serif; letter-spacing: -.7px; }
+      .kpi-caption { margin-top: 5px; color: var(--subtle); font-size: 10px; }
+
+      .workspace {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 286px;
+        gap: 16px;
+        margin-bottom: 23px;
+      }
+      .panel { border: 1px solid var(--line); border-radius: 13px; background: var(--surface); box-shadow: var(--shadow-card); }
+      .upload-panel { padding: 17px; }
+      .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 13px; }
+      .panel-title { display: flex; align-items: center; gap: 9px; margin: 0; font: 700 13px/1.3 "Manrope", sans-serif; letter-spacing: -.2px; }
+      .title-icon { display: grid; width: 28px; height: 28px; place-items: center; border-radius: 8px; background: var(--indigo-pale); color: var(--indigo); }
+      .secure-note { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 10px; white-space: nowrap; }
+      .dropzone {
+        display: flex;
+        min-height: 154px;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        border: 1.5px dashed #cbd5e1;
+        border-radius: 10px;
+        background: linear-gradient(180deg, #fcfdff, #f8faff);
+        cursor: pointer;
+        transition: border-color .18s ease, background .18s ease, transform .18s ease;
+      }
+      .dropzone:hover, .dropzone.is-dragging { border-color: #818cf8; background: #f5f6ff; }
+      .dropzone.is-dragging { transform: scale(.995); }
+      .drop-icon { display: grid; width: 39px; height: 39px; place-items: center; margin-bottom: 10px; border: 1px solid #e0e7ff; border-radius: 11px; background: #fff; color: var(--indigo); box-shadow: 0 2px 5px rgb(15 23 42 / 5%); }
+      .drop-title { color: #1e293b; font-size: 12px; font-weight: 700; }
+      .drop-title span { color: var(--indigo); }
+      .drop-caption { margin-top: 5px; color: var(--subtle); font-size: 10px; }
+      .file-input { display: none; }
+      .queue-head { display: flex; align-items: center; justify-content: space-between; margin: 14px 0 7px; color: var(--muted); font-size: 10px; font-weight: 700; }
+      .queue-count { color: var(--subtle); font-weight: 500; }
+      .queue-list { display: flex; max-height: 146px; flex-direction: column; gap: 6px; overflow-y: auto; }
+      .queue-empty { padding: 13px 8px 11px; color: #94a3b8; font-size: 10px; text-align: center; }
+      .queue-item { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 7px 8px; border: 1px solid #eef2f6; border-radius: 8px; background: #fcfdff; }
+      .file-type-icon { display: grid; width: 30px; height: 32px; flex: 0 0 auto; place-items: center; border-radius: 7px; background: #fff1f2; color: #e11d48; }
+      .file-type-icon.image { background: #eff6ff; color: #2563eb; }
+      .queue-file-info { min-width: 0; flex: 1; }
+      .queue-file-name { overflow: hidden; color: #334155; font-size: 10px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+      .queue-file-size { margin-top: 3px; color: var(--subtle); font-size: 9px; }
+      .queue-actions { display: flex; align-items: center; gap: 8px; }
+      .status { display: inline-flex; align-items: center; gap: 5px; min-height: 21px; padding: 0 7px; border-radius: 99px; font-size: 9px; font-weight: 700; white-space: nowrap; }
+      .status::before { width: 5px; height: 5px; border-radius: 50%; background: currentColor; content: ""; }
+      .status-queued { background: #f1f5f9; color: #64748b; }
+      .status-processing { background: #eef2ff; color: #4f46e5; }
+      .status-processing::before { width: 8px; height: 8px; border: 1.5px solid currentColor; border-right-color: transparent; background: transparent; animation: spin .75s linear infinite; }
+      .status-synced { background: var(--green-pale); color: var(--green-dark); }
+      .status-review { background: var(--amber-pale); color: var(--amber); }
+      .status-error { background: var(--red-pale); color: var(--red); }
+      .quality-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+      .quality-badge { display: inline-flex; align-items: center; min-height: 18px; padding: 0 6px; border: 1px solid #fde68a; border-radius: 99px; background: #fffbeb; color: #92400e; font-size: 8px; font-weight: 700; }
+      .retry-button { min-height: 25px; padding: 0 8px; border-color: #fecaca; color: #b91c1c; font-size: 9px; }
+      .retry-button:hover { border-color: #fca5a5; background: #fef2f2; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      .icon-button { display: grid; width: 26px; height: 26px; place-items: center; padding: 0; border: 0; border-radius: 7px; background: transparent; color: #94a3b8; cursor: pointer; }
+      .icon-button:hover { background: #f1f5f9; color: #475569; }
+      .extract-button { width: 100%; min-height: 41px; margin-top: 11px; font-size: 11px; }
+      .upload-actions { display: flex; align-items: stretch; gap: 8px; margin-top: 11px; }
+      .upload-actions .extract-button { flex: 1; width: auto; margin-top: 0; }
+      .sample-button { min-height: 41px; font-size: 10px; }
+      .sample-button[hidden] { display: none; }
+      .extract-note { margin-top: 8px; color: #94a3b8; font-size: 9px; text-align: center; }
+
+      .trust-card { padding: 18px 17px; }
+      .trust-head { display: flex; align-items: center; gap: 8px; margin: 0 0 13px; font: 700 12px/1.3 "Manrope", sans-serif; }
+      .trust-mark { display: grid; width: 25px; height: 25px; place-items: center; border-radius: 8px; background: #ecfdf5; color: var(--green-dark); }
+      .trust-row { display: flex; align-items: flex-start; gap: 9px; padding: 9px 0; border-top: 1px solid #f1f5f9; }
+      .trust-check { display: grid; width: 16px; height: 16px; flex: 0 0 auto; place-items: center; margin-top: 1px; border-radius: 50%; background: #dcfce7; color: #15803d; }
+      .trust-copy strong { display: block; color: #334155; font-size: 10px; font-weight: 700; }
+      .trust-copy span { display: block; margin-top: 3px; color: var(--subtle); font-size: 9px; line-height: 1.45; }
+      .privacy-box { margin-top: 11px; padding: 10px; border: 1px solid #e9edff; border-radius: 8px; background: #f8f8ff; color: #5b5c8f; font-size: 9px; line-height: 1.6; }
+      .privacy-box strong { color: #43418b; }
+
+      .results-panel { overflow: hidden; }
+      .results-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 17px; }
+      .results-title-wrap { display: flex; align-items: center; gap: 9px; }
+      .result-count { display: grid; min-width: 21px; height: 21px; place-items: center; padding: 0 6px; border-radius: 99px; background: #f1f5f9; color: #64748b; font-size: 9px; font-weight: 700; }
+      .table-actions { display: flex; align-items: center; gap: 5px; }
+      .table-actions .button { min-height: 31px; padding: 0 9px; font-size: 10px; }
+      .table-wrap { width: 100%; overflow-x: auto; }
+      table { width: 100%; border-collapse: collapse; text-align: left; }
+      thead { background: #f8fafc; }
+      th { padding: 10px 12px; border-top: 1px solid #f1f5f9; border-bottom: 1px solid #eef2f6; color: #94a3b8; font-size: 9px; font-weight: 700; letter-spacing: .025em; white-space: nowrap; }
+      th:first-child, td:first-child { padding-left: 18px; }
+      th:last-child, td:last-child { padding-right: 18px; }
+      td { padding: 12px; border-bottom: 1px solid #f1f5f9; color: #475569; font-size: 10px; white-space: nowrap; }
+      tbody tr { cursor: pointer; transition: background .14s ease; }
+      tbody tr:hover { background: #fafbff; }
+      tbody tr:last-child td { border-bottom: 0; }
+      .cell-primary { color: #1e293b; font-weight: 700; }
+      .money-cell { color: #334155; font-weight: 600; }
+      .gst-cell { color: #047857; font-weight: 700; }
+      .file-link { max-width: 115px; overflow: hidden; color: var(--indigo); text-overflow: ellipsis; text-decoration: none; }
+      .file-link:hover { text-decoration: underline; }
+      .table-empty { padding: 38px 15px 40px; color: #64748b; text-align: center; }
+      .table-empty-icon { display: grid; width: 42px; height: 42px; place-items: center; margin: 0 auto 10px; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; color: #94a3b8; }
+      .table-empty strong { display: block; color: #334155; font-size: 11px; }
+      .table-empty span { display: block; margin-top: 5px; color: #94a3b8; font-size: 10px; }
+      .results-foot { display: flex; justify-content: space-between; padding: 10px 17px; border-top: 1px solid #f1f5f9; color: #94a3b8; font-size: 9px; }
+
+      .how-section { padding: 25px 0 0; }
+      .how-heading { margin: 0 0 15px; font: 700 13px/1.3 "Manrope", sans-serif; letter-spacing: -.2px; text-align: center; }
+      .steps { display: grid; grid-template-columns: 1fr 30px 1fr 30px 1fr; align-items: center; max-width: 780px; margin: 0 auto; }
+      .step { display: flex; align-items: center; justify-content: center; gap: 9px; }
+      .step-number { display: grid; width: 26px; height: 26px; flex: 0 0 auto; place-items: center; border: 1px solid #e0e7ff; border-radius: 9px; background: #fff; color: var(--indigo); font-size: 10px; font-weight: 800; box-shadow: 0 1px 2px rgb(15 23 42 / 3%); }
+      .step-label { color: #475569; font-size: 10px; font-weight: 600; }
+      .step-arrow { color: #cbd5e1; text-align: center; }
+      .footer { display: flex; justify-content: space-between; align-items: center; gap: 15px; margin-top: 25px; padding-top: 15px; border-top: 1px solid var(--line); color: #94a3b8; font-size: 9px; }
+      .footer-brand { color: #64748b; font-weight: 700; }
+      .footer-credit a, .footer-credit span { color: #64748b; font-weight: 600; text-decoration: none; }
+      .footer-credit a:hover { color: var(--indigo); text-decoration: underline; }
+
+      .overlay { position: fixed; z-index: 20; inset: 0; display: flex; justify-content: center; align-items: center; padding: 20px; background: rgb(15 23 42 / 42%); backdrop-filter: blur(3px); }
+      .overlay[hidden] { display: none; }
+      .modal { width: min(440px, 100%); padding: 22px; border: 1px solid rgb(255 255 255 / 70%); border-radius: 15px; background: #fff; box-shadow: var(--shadow-modal); animation: rise .2s ease-out; }
+      @keyframes rise { from { opacity: 0; transform: translateY(7px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
+      .modal-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 15px; }
+      .modal-title { margin: 0; font: 800 18px/1.3 "Manrope", sans-serif; letter-spacing: -.5px; }
+      .modal-description { margin: 6px 0 18px; color: var(--muted); font-size: 11px; line-height: 1.6; }
+      .form-label { display: block; margin: 12px 0 6px; color: #334155; font-size: 10px; font-weight: 700; }
+      .text-input { width: 100%; min-height: 39px; padding: 0 11px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font-size: 11px; }
+      .text-input::placeholder { color: #a1aab8; }
+      .field-hint { margin-top: 6px; color: #94a3b8; font-size: 9px; line-height: 1.5; }
+      .modal-note { margin-top: 14px; padding: 10px; border-radius: 8px; background: #f8fafc; color: #64748b; font-size: 9px; line-height: 1.6; }
+      .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 19px; }
+
+      .drawer-backdrop { position: fixed; z-index: 19; inset: 0; background: rgb(15 23 42 / 30%); backdrop-filter: blur(2px); }
+      .drawer-backdrop[hidden] { display: none; }
+      .drawer {
+        position: fixed;
+        z-index: 21;
+        top: 0;
+        right: 0;
+        display: flex;
+        width: min(460px, 100%);
+        height: 100dvh;
+        flex-direction: column;
+        border-left: 1px solid var(--line);
+        background: #fff;
+        box-shadow: -14px 0 45px rgb(15 23 42 / 12%);
+        transform: translateX(100%);
+        transition: transform .24s ease;
+      }
+      .drawer.is-open { transform: translateX(0); }
+      .drawer-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 20px; border-bottom: 1px solid #eef2f6; }
+      .drawer-kicker { margin-bottom: 6px; color: #818cf8; font-size: 9px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
+      .drawer-title { margin: 0; color: #0f172a; font: 800 17px/1.3 "Manrope", sans-serif; letter-spacing: -.5px; overflow-wrap: anywhere; }
+      .drawer-subtitle { margin-top: 5px; color: #94a3b8; font-size: 10px; }
+      .drawer-content { flex: 1; padding: 18px 20px; overflow-y: auto; }
+      .drawer-section-title { margin: 0 0 10px; color: #334155; font: 700 11px/1.3 "Manrope", sans-serif; }
+      .json-block { margin: 0; padding: 14px; overflow: auto; border: 1px solid #1e293b; border-radius: 10px; background: #0f172a; color: #c7d2fe; font: 10px/1.75 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+      .drawer-details { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 16px; }
+      .detail-tile { padding: 10px; border: 1px solid #eef2f6; border-radius: 9px; background: #fcfdff; }
+      .detail-label { color: #94a3b8; font-size: 9px; font-weight: 600; }
+      .detail-value { margin-top: 5px; color: #334155; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums lining-nums; overflow-wrap: anywhere; }
+      .drawer-link { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 16px; padding: 12px; border: 1px solid #e0e7ff; border-radius: 9px; background: #f8f8ff; color: var(--indigo); font-size: 10px; font-weight: 700; text-decoration: none; }
+      .drawer-link:hover { border-color: #c7d2fe; background: #f1f2ff; }
+      .drawer-footer { display: flex; justify-content: flex-end; padding: 14px 20px; border-top: 1px solid #eef2f6; }
+
+      .toast-region { position: fixed; z-index: 40; right: 20px; bottom: 20px; display: flex; width: min(360px, calc(100% - 40px)); flex-direction: column; gap: 8px; pointer-events: none; }
+      .toast { display: flex; align-items: flex-start; gap: 10px; padding: 12px 13px; border: 1px solid var(--line); border-radius: 10px; background: #fff; box-shadow: 0 8px 28px rgb(15 23 42 / 12%); animation: rise .18s ease-out; pointer-events: auto; }
+      .toast-icon { display: grid; width: 20px; height: 20px; flex: 0 0 auto; place-items: center; border-radius: 50%; background: #dcfce7; color: #15803d; }
+      .toast.error .toast-icon { background: #fee2e2; color: #b91c1c; }
+      .toast.info .toast-icon { background: #e0e7ff; color: #4f46e5; }
+      .toast-copy strong { display: block; color: #1e293b; font-size: 10px; }
+      .toast-copy span { display: block; margin-top: 3px; color: #64748b; font-size: 9px; line-height: 1.5; }
+
+      @media (max-width: 850px) {
+        .workspace { grid-template-columns: minmax(0, 1fr) 248px; gap: 12px; }
+        .table-actions .button-label { display: none; }
+        .table-actions .button { width: 31px; padding: 0; }
+        .table-actions .button .icon { width: 15px; height: 15px; }
+      }
+      @media (max-width: 680px) {
+        .app-shell { width: min(100% - 30px, 560px); }
+        .topbar { height: 65px; }
+        .brand-tag { display: none; }
+        .topbar-actions { gap: 10px; }
+        .demo-control { gap: 6px; font-size: 10px; }
+        .topbar-actions .button { min-height: 34px; padding: 0 9px; font-size: 10px; }
+        main { padding-top: 28px; }
+        h1 { letter-spacing: -1.35px; }
+        .hero-description { margin-bottom: 20px; font-size: 12px; }
+        .kpi-grid { gap: 8px; }
+        .kpi-card { min-height: 88px; padding: 12px; }
+        .kpi-top { align-items: flex-start; gap: 5px; font-size: 9px; }
+        .kpi-icon { width: 24px; height: 24px; }
+        .kpi-value { font-size: 16px; }
+        .kpi-caption { font-size: 8px; }
+        .workspace { grid-template-columns: minmax(0, 1fr); }
+        .trust-card { display: none; }
+        .results-heading { align-items: flex-start; flex-direction: column; }
+        .table-actions { align-self: stretch; justify-content: flex-start; }
+        .table-actions .button-label { display: inline; }
+        .table-actions .button { width: auto; padding: 0 8px; }
+        .steps { grid-template-columns: 1fr; justify-items: start; gap: 10px; width: fit-content; }
+        .step-arrow { display: none; }
+        .footer { font-size: 8px; }
+      }
+      @media (max-width: 420px) {
+        .app-shell { width: calc(100% - 24px); }
+        .brand-name { font-size: 15px; }
+        .brand-mark { width: 34px; height: 34px; }
+        .topbar-actions { gap: 7px; }
+        .demo-control { font-size: 9px; }
+        .topbar-actions .button { gap: 5px; padding: 0 7px; }
+        .kpi-card { padding: 10px; }
+        .kpi-value { font-size: 14px; }
+        .results-heading { padding: 13px 12px; }
+        .table-actions { flex-wrap: wrap; }
+        .table-actions .button { min-height: 29px; font-size: 9px; }
+      }
+      @media (max-width: 360px) {
+        .upload-actions { flex-direction: column; }
+        .upload-actions .extract-button, .sample-button { width: 100%; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+      }
+      .app-layout { min-height: 100vh; display: grid; grid-template-columns: 248px minmax(0, 1fr); }
+      .sidebar { position: sticky; top: 0; display: flex; height: 100vh; flex-direction: column; padding: 26px 16px 18px; border-right: 1px solid var(--line); background: rgb(255 255 255 / 88%); }
+      .sidebar .brand { padding: 0 8px 26px; }
+      .sidebar .brand-copy { display: block; }
+      .sidebar .brand-name { display: block; font-size: 16px; }
+      .sidebar .brand-tag { display: inline-flex; margin-top: 9px; padding: 4px 7px; font-size: 9px; }
+      .sidebar-nav { display: grid; gap: 5px; }
+      .nav-label { margin: 0 10px 8px; color: var(--subtle); font-size: 9px; font-weight: 800; letter-spacing: .12em; }
+      .nav-item { display: flex; min-height: 42px; align-items: center; gap: 11px; padding: 0 11px; border: 0; border-radius: 9px; background: transparent; color: #64748b; cursor: pointer; text-align: left; font-size: 12px; font-weight: 650; }
+      .nav-item:hover { background: #f8fafc; color: var(--ink); }
+      .nav-item[aria-current="page"] { background: var(--indigo-pale); color: var(--indigo-dark); }
+      .nav-item .icon { width: 17px; height: 17px; }
+      .sidebar-bottom { margin-top: auto; padding: 14px 10px 0; border-top: 1px solid var(--line); color: var(--subtle); font-size: 10px; line-height: 1.6; }
+      .sidebar-bottom strong { display: block; color: #64748b; font-size: 11px; }
+      .app-main { min-width: 0; }
+      .app-topbar { position: sticky; z-index: 5; top: 0; display: flex; min-height: 66px; align-items: center; justify-content: space-between; gap: 16px; padding: 0 32px; border-bottom: 1px solid rgb(226 232 240 / 78%); background: rgb(255 255 255 / 88%); backdrop-filter: blur(14px); }
+      .breadcrumb { display: flex; min-width: 0; align-items: center; gap: 9px; color: var(--subtle); font-size: 11px; }
+      .breadcrumb strong { overflow: hidden; color: #334155; font-size: 12px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+      .breadcrumb-divider { color: #cbd5e1; }
+      .app-content { width: min(1200px, calc(100% - 64px)); margin: 0 auto; padding: 34px 0 28px; }
+      .app-view[hidden] { display: none; }
+      .view-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 24px; }
+      .view-heading h1 { margin: 0; font: 750 23px/1.2 "Manrope", sans-serif; letter-spacing: -.7px; }
+      .view-heading p { margin: 7px 0 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+      .mode-chip { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 7px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: #475569; font-size: 10px; font-weight: 650; }
+      .mode-chip .live-dot { width: 7px; height: 7px; }
+      .app-view .kpi-grid { margin: 0 0 24px; }
+      .app-view .workspace { grid-template-columns: minmax(0, 1fr); gap: 22px; margin: 0 0 22px; }
+      .app-view .upload-panel { padding: 24px; }
+      .app-view .dropzone { min-height: 190px; }
+      .app-view .results-panel { margin-top: 0; }
+      .settings-layout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(240px, .8fr); gap: 20px; align-items: start; }
+      .settings-card, .checklist-card, .how-card { border: 1px solid var(--line); border-radius: 14px; background: #fff; box-shadow: var(--shadow-card); }
+      .settings-card { padding: 24px; }
+      .settings-card h2, .checklist-card h2 { margin: 0; font: 700 15px/1.35 "Manrope", sans-serif; letter-spacing: -.2px; }
+      .settings-card > p, .checklist-card > p { margin: 7px 0 18px; color: var(--muted); font-size: 11px; line-height: 1.6; }
+      .settings-form .form-label { margin-top: 16px; font-size: 11px; }
+      .settings-form .text-input { min-height: 42px; font-size: 12px; }
+      .settings-form .field-hint, .settings-form .modal-note { font-size: 10px; }
+      .settings-form .modal-footer { justify-content: flex-start; margin-top: 20px; }
+      .settings-form .button { min-height: 38px; padding: 0 14px; }
+      .checklist-card { padding: 22px; }
+      .checklist { display: grid; gap: 16px; margin: 18px 0 0; padding: 0; list-style: none; }
+      .checklist li { display: flex; align-items: flex-start; gap: 11px; color: #475569; font-size: 11px; line-height: 1.55; }
+      .checklist-number { display: grid; width: 23px; height: 23px; flex: 0 0 auto; place-items: center; border: 1px solid #e0e7ff; border-radius: 8px; background: #f7f7ff; color: var(--indigo); font-size: 10px; font-weight: 800; }
+      .checklist li strong { display: block; margin-bottom: 2px; color: #1e293b; }
+      .how-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+      .how-card { min-height: 195px; padding: 23px; }
+      .how-card .step-number { width: 32px; height: 32px; margin-bottom: 20px; font-size: 12px; }
+      .how-card h2 { margin: 0; font: 700 14px/1.4 "Manrope", sans-serif; }
+      .how-card p { margin: 8px 0 0; color: var(--muted); font-size: 11px; line-height: 1.65; }
+      .footer { margin-top: 30px; padding-top: 17px; font-size: 10px; }
+      @media (max-width: 900px) {
+        .app-layout { grid-template-columns: 210px minmax(0, 1fr); }
+        .app-content { width: calc(100% - 44px); }
+        .app-topbar { padding: 0 22px; }
+        .settings-layout { grid-template-columns: minmax(0, 1fr); }
+      }
+      @media (max-width: 680px) {
+        .app-layout { display: block; }
+        .sidebar { position: static; width: 100%; height: auto; padding: 12px 16px 10px; border-right: 0; border-bottom: 1px solid var(--line); }
+        .sidebar .brand { padding: 0 2px 12px; }
+        .sidebar .brand-tag { display: none; }
+        .sidebar-nav { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 1px; }
+        .nav-label, .sidebar-bottom { display: none; }
+        .nav-item { min-height: 37px; flex: 0 0 auto; gap: 7px; padding: 0 9px; font-size: 10px; }
+        .nav-item .icon { width: 15px; height: 15px; }
+        .app-topbar { position: static; min-height: 56px; padding: 0 17px; }
+        .app-content { width: calc(100% - 32px); padding: 24px 0; }
+        .view-heading { margin-bottom: 18px; }
+        .view-heading h1 { font-size: 20px; }
+        .app-view .kpi-grid { gap: 9px; margin-bottom: 17px; }
+        .app-view .upload-panel { padding: 16px; }
+        .app-view .dropzone { min-height: 160px; }
+        .how-grid { grid-template-columns: minmax(0, 1fr); gap: 11px; }
+        .how-card { min-height: 0; padding: 18px; }
+        .how-card .step-number { margin-bottom: 12px; }
+        .footer { align-items: flex-start; flex-direction: column; gap: 8px; }
+      }
+      @media (max-width: 420px) {
+        .app-content { width: calc(100% - 24px); }
+        .app-topbar { padding: 0 12px; }
+        .app-topbar .topbar-actions { gap: 8px; }
+        .demo-control { gap: 6px; font-size: 10px; }
+        .view-heading { align-items: flex-start; flex-direction: column; }
+        .app-view .kpi-grid { grid-template-columns: 1fr; }
+        .app-view .kpi-card { padding: 13px; }
+        .settings-card, .checklist-card { padding: 17px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app-layout">
+      <aside class="sidebar">
+        <a class="brand" href="#" aria-label="BillFlow AI home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.5h7l4 4V20a1 1 0 0 1-1 1H7a2 2 0 0 1-2-2V5.5a2 2 0 0 1 2-2Z"/><path d="M14 3.5v5h5"/><path d="M8.5 13h7M8.5 16.5h7"/></svg>
+          </span>
+          <span class="brand-copy">
+            <span class="brand-name">BillFlow AI</span>
+            <span class="brand-tag">AI-Powered GST &amp; Expense Automation</span>
+          </span>
+        </a>
+        <nav class="sidebar-nav" aria-label="Main navigation">
+          <div class="nav-label">WORKSPACE</div>
+          <button class="nav-item" type="button" data-view="workspace" aria-current="page">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg>Workspace
+          </button>
+          <button class="nav-item" id="configure-button" type="button" data-view="settings">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.1.9-1.1 1.9-1.4-.5a7.5 7.5 0 0 1-1.7 1l-.2 1.5h-2.2l-.3-1.5a7.5 7.5 0 0 1-1.7-1l-1.4.5-1.1-1.9 1.1-.9a7 7 0 0 1 0-2l-1.1-.9 1.1-1.9 1.4.5a7.5 7.5 0 0 1 1.7-1l.3-1.5h2.2l.2 1.5a7.5 7.5 0 0 1 1.7 1l1.4-.5 1.1 1.9-1.1.9a7 7 0 0 1-.1 2Z" transform="translate(-1 -1) scale(1.08)"/></svg>Settings &amp; Webhook
+          </button>
+          <button class="nav-item" type="button" data-view="how">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.5 1.5c-1.3 1.1-2.1 1.5-2.1 3M12 17.5h.01"/></svg>How It Works
+          </button>
+        </nav>
+        <div class="sidebar-bottom"><strong>BillFlow AI</strong>Invoice automation, made clear.</div>
+      </aside>
+      <div class="app-main">
+        <header class="app-topbar">
+          <div class="breadcrumb"><span>BillFlow AI</span><span class="breadcrumb-divider">/</span><strong id="view-title">Workspace</strong></div>
+          <div class="topbar-actions">
+            <label class="demo-control" for="demo-toggle">
+              <span>Demo Mode</span>
+              <button class="switch" id="demo-toggle" type="button" role="switch" aria-checked="true" aria-label="Toggle demo mode"></button>
+            </label>
+          </div>
+        </header>
+
+        <main class="app-content">
+      <section class="app-view" id="workspace-view" data-view-panel="workspace" aria-labelledby="workspace-title">
+        <div class="view-heading">
+          <div><h1 id="workspace-title">Workspace</h1><p>Upload invoices and review the extracted details.</p></div>
+          <span class="mode-chip"><span class="live-dot" aria-hidden="true"></span><span id="mode-label">Your AI finance assistant is ready</span></span>
+        </div>
+        <div class="kpi-grid" aria-label="Invoice processing summary">
+          <article class="kpi-card">
+            <div class="kpi-top"><span>Invoices Processed</span><span class="kpi-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h7l4 4v13a1 1 0 0 1-1 1H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M15 3v5h5M9 13h6M9 16.5h6"/></svg></span></div>
+            <div class="kpi-value tabular" id="kpi-count">0</div>
+            <div class="kpi-caption">Successfully extracted</div>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-top"><span>Total GST / Tax Extracted</span><span class="kpi-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5 5 19M7 7h.01M17 17h.01"/><circle cx="7" cy="7" r="2"/><circle cx="17" cy="17" r="2"/></svg></span></div>
+            <div class="kpi-value tabular" id="kpi-gst">₹0.00</div>
+            <div class="kpi-caption">Across all processed invoices</div>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-top"><span>Grand Total Value</span><span class="kpi-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h3"/></svg></span></div>
+            <div class="kpi-value tabular" id="kpi-total">₹0.00</div>
+            <div class="kpi-caption">Total value of your bills</div>
+          </article>
+        </div>
+      <section class="workspace" aria-label="Invoice upload workspace">
+        <div class="panel upload-panel">
+          <div class="panel-heading">
+            <h2 class="panel-title"><span class="title-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M20 16.5v2A1.5 1.5 0 0 1 18.5 20h-13A1.5 1.5 0 0 1 4 18.5v-2"/></svg></span>Upload invoices</h2>
+            <span class="secure-note"><svg class="icon" style="width:13px;height:13px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/></svg>Secure processing</span>
+          </div>
+          <label class="dropzone" id="dropzone" for="file-input" tabindex="0" role="button" aria-label="Choose invoice files or drop them here">
+            <span class="drop-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M20 16.5v2A1.5 1.5 0 0 1 18.5 20h-13A1.5 1.5 0 0 1 4 18.5v-2"/></svg></span>
+            <span class="drop-title">Drop your invoices here, or <span>browse files</span></span>
+            <span class="drop-caption">PDF, JPG, PNG or WEBP · Up to 15 MB per file</span>
+          </label>
+          <input class="file-input" id="file-input" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" multiple />
+          <div class="queue-head"><span>File queue</span><span class="queue-count" id="queue-count">0 files</span></div>
+          <div class="queue-list" id="queue-list" aria-live="polite">
+            <div class="queue-empty">Your invoices will appear here</div>
+          </div>
+          <div class="upload-actions">
+            <button class="button button-primary extract-button" id="extract-button" type="button" disabled>
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3ZM19 16l1 2.5 2.5 1-2.5 1L19 23l-1-2.5-2.5-1 2.5-1L19 16Z"/></svg>
+              <span id="extract-button-label">Extract &amp; Sync Invoices</span>
+            </button>
+            <button class="button sample-button" id="sample-button" type="button" title="Download a sample GST invoice PDF" hidden>
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5"/><path d="M4 17v3h16v-3"/></svg>
+              <span>Sample Receipt</span>
+            </button>
+          </div>
+          <div class="extract-note">Files are processed one at a time to keep every invoice accurate.</div>
+        </div>
+      </section>
+
+      <section class="panel results-panel" aria-labelledby="results-title">
+        <div class="results-heading">
+          <div class="results-title-wrap">
+            <h2 class="panel-title" id="results-title">Extraction results</h2>
+            <span class="result-count" id="result-count">0</span>
+          </div>
+          <div class="table-actions">
+            <button class="button" id="download-button" type="button" title="Download results as CSV">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5"/><path d="M4 17v3h16v-3"/></svg><span class="button-label">Download CSV</span>
+            </button>
+            <a class="button" id="sheet-button" href="#" target="_blank" rel="noopener noreferrer" aria-disabled="true" title="Configure a Google Sheet URL first">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h7v7M21 3l-9 9"/><path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></svg><span class="button-label">Open Google Sheet</span>
+            </a>
+            <button class="button button-quiet" id="clear-button" type="button" title="Clear all results">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/></svg><span class="button-label">Clear results</span>
+            </button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Date</th><th>Vendor</th><th>Invoice #</th><th>Subtotal</th><th>GST / Tax</th><th>Total Amount</th><th>Renamed File</th><th>Status</th></tr>
+            </thead>
+            <tbody id="results-body"></tbody>
+          </table>
+          <div class="table-empty" id="results-empty">
+            <div class="table-empty-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h7l4 4v13a1 1 0 0 1-1 1H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M15 3v5h5M9 13h6"/></svg></div>
+            <strong>No invoices yet</strong>
+            <span>Upload a bill to see your clean, structured results.</span>
+          </div>
+        </div>
+        <div class="results-foot"><span>Click any row to inspect extraction details</span><span id="updated-label">Results are saved on this device</span></div>
+      </section>
+
+      </section>
+      <section class="app-view" id="settings-view" data-view-panel="settings" aria-labelledby="settings-title" hidden>
+        <div class="view-heading"><div><h1 id="settings-title">Settings &amp; Webhook</h1><p>Connect your n8n workflow and spreadsheet for live processing.</p></div></div>
+        <div class="settings-layout">
+          <section class="settings-card" aria-labelledby="connection-title">
+            <h2 id="connection-title">Connection details</h2>
+            <p>These settings are stored in this browser. Your access passcode is kept only for this tab.</p>
+            <form class="settings-form" id="config-form">
+              <label class="form-label" for="webhook-url">n8n Production Webhook URL</label>
+              <input class="text-input" id="webhook-url" name="webhookUrl" type="url" inputmode="url" placeholder="https://your-n8n.example.com/webhook/billflow-extract" autocomplete="url" />
+              <div class="field-hint">Only HTTPS webhook URLs are accepted. For local testing, use localhost or a private IP.</div>
+              <label class="form-label" for="sheet-url">Google Sheet URL <span style="font-weight:400;color:#94a3b8">(optional)</span></label>
+              <input class="text-input" id="sheet-url" name="sheetUrl" type="url" inputmode="url" placeholder="https://docs.google.com/spreadsheets/d/…" autocomplete="url" />
+              <label class="form-label" for="access-passcode">Access Passcode <span style="font-weight:400;color:#94a3b8">(required for live mode)</span></label>
+              <input class="text-input" id="access-passcode" name="accessPasscode" type="password" autocomplete="off" placeholder="Enter your prospect access passcode" />
+              <div class="field-hint">Kept only for this browser tab and sent to n8n in the <code>X-Access-Passcode</code> header. Configure n8n Webhook Header Auth with the same passcode; a browser-only check is not access control.</div>
+              <div class="modal-note">The webhook receives one file per request as <code>multipart/form-data</code> in the field <code>data</code>. Return the 10-field extraction JSON contract and configure CORS to allow this site.</div>
+              <div class="modal-footer"><button class="button button-primary" type="submit">Save settings</button></div>
+            </form>
+          </section>
+          <aside class="checklist-card" aria-labelledby="checklist-title">
+            <h2 id="checklist-title">Go live in three steps</h2>
+            <p>Use this checklist when connecting a workspace.</p>
+            <ol class="checklist">
+              <li><span class="checklist-number">1</span><span><strong>Activate your n8n workflow</strong>Import the webhook workflow and configure Google and Gemini credentials.</span></li>
+              <li><span class="checklist-number">2</span><span><strong>Paste the production URL</strong>Use the active production webhook URL, not the test URL.</span></li>
+              <li><span class="checklist-number">3</span><span><strong>Set the matching passcode</strong>Configure n8n authentication and allow this site through CORS.</span></li>
+            </ol>
+          </aside>
+        </div>
+      </section>
+      <section class="app-view" id="how-view" data-view-panel="how" aria-labelledby="how-title" hidden>
+        <div class="view-heading"><div><h1 id="how-title">How It Works</h1><p>From a bill upload to a structured expense record.</p></div></div>
+        <div class="how-grid">
+          <article class="how-card"><span class="step-number">1</span><h2>Upload or drop in Drive</h2><p>Add PDF invoices and receipt images here, or use the companion Drive-triggered workflow for automatic intake.</p></article>
+          <article class="how-card"><span class="step-number">2</span><h2>Gemini AI extracts &amp; renames</h2><p>Gemini reads the bill, normalizes key amounts and dates, and flags incomplete extractions for review.</p></article>
+          <article class="how-card"><span class="step-number">3</span><h2>Auto-synced to Google Sheets</h2><p>n8n renames the source file in Drive and appends the structured invoice fields to your tracker.</p></article>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <span class="footer-brand">BillFlow AI <span style="font-weight:400">· Invoice automation, made clear.</span></span>
+        <span class="footer-credit">Built by <a href="https://github.com/Anish-vyronfounder" target="_blank" rel="noopener noreferrer">Anish D</a> <span aria-hidden="true">•</span> Powered by Gemini AI &amp; n8n</span>
+      </footer>
+    </main>
+
+
+    <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+    <aside class="drawer" id="detail-drawer" aria-label="Invoice extraction details" aria-hidden="true" inert>
+      <div class="drawer-header">
+        <div>
+          <div class="drawer-kicker">Extraction details</div>
+          <h2 class="drawer-title" id="drawer-title">Invoice</h2>
+          <div class="drawer-subtitle" id="drawer-subtitle"></div>
+        </div>
+        <button class="icon-button" id="drawer-close" type="button" aria-label="Close details">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m18 6-12 12M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="drawer-content">
+        <h3 class="drawer-section-title">Structured extraction JSON</h3>
+        <pre class="json-block" id="drawer-json"></pre>
+        <div class="drawer-details" id="drawer-details"></div>
+        <a class="drawer-link" id="drawer-file-link" href="#" target="_blank" rel="noopener noreferrer" hidden>
+          <span>Open renamed file in Google Drive</span><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h7v7M21 3l-9 9"/><path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></svg>
+        </a>
+      </div>
+      <div class="drawer-footer"><button class="button" id="drawer-done" type="button">Done</button></div>
+    </aside>
+    <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="false"></div>
+
+    <script>
+      (() => {
+        "use strict";
+
+        const STORAGE = {
+          config: "billflow.config.v1",
+          results: "billflow.results.v1",
+          demo: "billflow.demo.v1",
+          session: "billflow.session.v1",
+          accessPasscode: "billflow.access-passcode.v1"
+        };
+        const ACCEPTED_EXTENSIONS = new Set(["pdf", "jpg", "jpeg", "png", "webp"]);
+        const MAX_FILE_BYTES = 15 * 1024 * 1024;
+        const REQUEST_TIMEOUT_MS = 30_000;
+        const CURRENCY = new Intl.NumberFormat("en-IN", {
+          style: "currency",
+          currency: "INR",
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        });
+        const DEMO_INVOICES = [
+          { date: "2026-11-28", vendor: "Airtel Business", invoice_number: "AIRTEL/26-27/08341", subtotal: 1499, gst_tax: 269.82, total_amount: 1768.82, currency: "INR" },
+          { date: "2026-11-26", vendor: "Tata Consultancy Services", invoice_number: "TCS-INV-2026-7712", subtotal: 12500, gst_tax: 2250, total_amount: 14750, currency: "INR" },
+          { date: "2026-11-24", vendor: "Blue Tokai Coffee Roasters", invoice_number: null, subtotal: 847.46, gst_tax: 152.54, total_amount: 1000, currency: "INR" },
+          { date: null, vendor: "Local Stationery Store", invoice_number: null, subtotal: 580, gst_tax: null, total_amount: 580, currency: "INR", _needsReview: true }
+        ];
+
+        const $ = (selector) => document.querySelector(selector);
+        const queue = [];
+        let results = readStoredResults();
+        let isDemo = readDemoMode();
+        let isProcessing = false;
+        let lastFocusedElement = null;
+        let toastSequence = 0;
+        const SESSION_ID = getSessionId();
+
+        function getSessionId() {
+          try {
+            let id = sessionStorage.getItem(STORAGE.session);
+            if (!id) {
+              id = makeId();
+              sessionStorage.setItem(STORAGE.session, id);
+            }
+            return id;
+          } catch {
+            return makeId();
+          }
+        }
+
+        function readAccessPasscode() {
+          try { return sessionStorage.getItem(STORAGE.accessPasscode) || ""; }
+          catch { return ""; }
+        }
+
+        function readConfig() {
+          try {
+            const value = JSON.parse(localStorage.getItem(STORAGE.config) || "{}");
+            return {
+              webhookUrl: typeof value.webhookUrl === "string" ? value.webhookUrl : "",
+              sheetUrl: typeof value.sheetUrl === "string" ? value.sheetUrl : ""
+            };
+          } catch {
+            showToast("Saved settings could not be read", "Your saved connections were reset. Configure the webhook again.", "error");
+            return { webhookUrl: "", sheetUrl: "" };
+          }
+        }
+
+        function readStoredResults() {
+          try {
+            const value = JSON.parse(localStorage.getItem(STORAGE.results) || "[]");
+            return Array.isArray(value) ? value.filter(isValidStoredResult).slice(0, 500) : [];
+          } catch {
+            return [];
+          }
+        }
+
+        function isValidStoredResult(value) {
+          return value && typeof value === "object" &&
+            typeof value.id === "string" &&
+            typeof value.status === "string" &&
+            typeof value.fileName === "string";
+        }
+
+        function readDemoMode() {
+          try { return localStorage.getItem(STORAGE.demo) !== "false"; }
+          catch { return true; }
+        }
+
+        function saveResults() {
+          try {
+            localStorage.setItem(STORAGE.results, JSON.stringify(results.slice(0, 500)));
+          } catch {
+            showToast("Could not save results on this device", "Export your CSV before closing this browser tab.", "error");
+          }
+        }
+
+        function safeHttpUrl(value, { allowLocal = false } = {}) {
+          let parsed;
+          try { parsed = new URL(value); } catch { return null; }
+          if (parsed.username || parsed.password) return null;
+          if (parsed.protocol === "https:") return parsed;
+          const localHost = /^(localhost|127(?:\.\d{1,3}){3}|\[::1\])$/i.test(parsed.hostname);
+          const privateIp = /^(10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2})$/i.test(parsed.hostname);
+          return allowLocal && parsed.protocol === "http:" && (localHost || privateIp) ? parsed : null;
+        }
+
+        function safeDriveUrl(value) {
+          const parsed = safeHttpUrl(value);
+          return parsed && parsed.hostname.toLowerCase() === "drive.google.com" ? parsed : null;
+        }
+
+        function showToast(title, message, type = "success") {
+          const toast = document.createElement("div");
+          toast.className = `toast ${type}`;
+          toast.setAttribute("role", type === "error" ? "alert" : "status");
+          const icon = document.createElement("span");
+          icon.className = "toast-icon";
+          icon.setAttribute("aria-hidden", "true");
+          icon.textContent = type === "error" ? "!" : type === "info" ? "i" : "✓";
+          const copy = document.createElement("span");
+          copy.className = "toast-copy";
+          const heading = document.createElement("strong");
+          heading.textContent = title;
+          const body = document.createElement("span");
+          body.textContent = message;
+          copy.append(heading, body);
+          toast.append(icon, copy);
+          $("#toast-region").append(toast);
+          window.setTimeout(() => toast.remove(), 4800);
+        }
+
+        function formatMoney(value) {
+          if (value === null || value === undefined || value === "") return "—";
+          const amount = Number(value);
+          return Number.isFinite(amount) ? CURRENCY.format(amount) : "—";
+        }
+
+        function formatDate(value) {
+          if (!value) return "—";
+          const date = new Date(`${value}T00:00:00`);
+          return Number.isNaN(date.getTime())
+            ? String(value)
+            : new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric" }).format(date);
+        }
+
+        function formatSize(bytes) {
+          if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+          return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+        }
+
+        function fileExtension(name) {
+          const match = String(name).toLowerCase().match(/\.([^.]+)$/);
+          return match ? match[1] : "";
+        }
+
+        function isSupportedFile(file) {
+          return ACCEPTED_EXTENSIONS.has(fileExtension(file.name));
+        }
+
+        function escapeCsv(value) {
+          let text = String(value ?? "");
+          const firstMeaningfulCharacter = text.replace(/^[\s\u0000-\u001f\u007f-\u009f\ufeff]+/u, "");
+          if (/^[=+\-@]/.test(firstMeaningfulCharacter) || /^[\t\r\n]/.test(text)) {
+            text = `'${text}`;
+          }
+          return `"${text.replace(/"/g, '""')}"`;
+        }
+
+        function makeId() {
+          return globalThis.crypto?.randomUUID?.() ??
+            `bill-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+        }
+
+        function statusClass(status) {
+          if (status === "Extracting via AI...") return "status-processing";
+          if (status === "Synced to Sheets") return "status-synced";
+          if (status === "Needs Review") return "status-review";
+          if (status === "Error") return "status-error";
+          return "status-queued";
+        }
+
+        function statusLabel(status) {
+          return status === "Error" ? "Needs Review" : status;
+        }
+
+        function normalizedDuplicateKey(result) {
+          const vendor = String(result.vendor ?? "").trim().normalize("NFKC").toLocaleLowerCase("en");
+          const invoiceNumber = String(result.invoice_number ?? "").trim().normalize("NFKC").toLocaleLowerCase("en");
+          return vendor && invoiceNumber ? `${vendor}\u0000${invoiceNumber}` : null;
+        }
+
+        function hasMathMismatch(result) {
+          const { subtotal, gst_tax: gstTax, total_amount: total } = result;
+          return [subtotal, gstTax, total].every((value) => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value))) &&
+            Math.abs((Number(subtotal) + Number(gstTax)) - Number(total)) > 1.0;
+        }
+
+        function renderQueue() {
+          const list = $("#queue-list");
+          list.replaceChildren();
+          $("#queue-count").textContent = `${queue.length} ${queue.length === 1 ? "file" : "files"}`;
+          const hasQueuedFiles = queue.some((entry) => entry.status === "Queued");
+          $("#extract-button").disabled = isProcessing || !hasQueuedFiles;
+          if (!isProcessing) {
+            $("#extract-button-label").textContent = queue.length > 0 && !hasQueuedFiles
+              ? "All files processed"
+              : "Extract & Sync Invoices";
+          }
+          if (queue.length === 0) {
+            const empty = document.createElement("div");
+            empty.className = "queue-empty";
+            empty.textContent = "Your invoices will appear here";
+            list.append(empty);
+            return;
+          }
+
+          for (const entry of queue) {
+            const row = document.createElement("div");
+            row.className = "queue-item";
+            const typeIcon = document.createElement("span");
+            typeIcon.className = `file-type-icon${["jpg", "jpeg", "png", "webp"].includes(fileExtension(entry.file.name)) ? " image" : ""}`;
+            typeIcon.innerHTML = fileExtension(entry.file.name) === "pdf"
+              ? '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h7l4 4v13a1 1 0 0 1-1 1H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M15 3v5h5M9 14h6"/></svg>'
+              : '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>';
+            const info = document.createElement("span");
+            info.className = "queue-file-info";
+            const name = document.createElement("span");
+            name.className = "queue-file-name";
+            name.textContent = entry.file.name;
+            name.title = entry.file.name;
+            const size = document.createElement("span");
+            size.className = "queue-file-size";
+            size.textContent = formatSize(entry.file.size);
+            info.append(name, size);
+            const actions = document.createElement("span");
+            actions.className = "queue-actions";
+            const status = document.createElement("span");
+            status.className = `status ${statusClass(entry.status)}`;
+            status.textContent = entry.status;
+            actions.append(status);
+            if (!isProcessing && entry.retryable) {
+              const retry = document.createElement("button");
+              retry.className = "button retry-button";
+              retry.type = "button";
+              retry.textContent = "Retry";
+              retry.setAttribute("aria-label", `Retry ${entry.file.name}`);
+              retry.addEventListener("click", () => {
+                if (entry.resultId) {
+                  results = results.filter((result) => result.id !== entry.resultId);
+                  saveResults();
+                  renderResults();
+                }
+                entry.status = "Queued";
+                entry.retryable = false;
+                renderQueue();
+                processQueue();
+              });
+              actions.append(retry);
+            }
+            if (!isProcessing && entry.status !== "Extracting via AI...") {
+              const remove = document.createElement("button");
+              remove.className = "icon-button";
+              remove.type = "button";
+              remove.setAttribute("aria-label", `Remove ${entry.file.name}`);
+              remove.title = "Remove file";
+              remove.innerHTML = '<svg class="icon" style="width:14px;height:14px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m18 6-12 12M6 6l12 12"/></svg>';
+              remove.addEventListener("click", () => {
+                const index = queue.findIndex((item) => item.id === entry.id);
+                if (index >= 0) queue.splice(index, 1);
+                renderQueue();
+              });
+              actions.append(remove);
+            }
+            row.append(typeIcon, info, actions);
+            list.append(row);
+          }
+        }
+
+        function renderResults() {
+          const body = $("#results-body");
+          body.replaceChildren();
+          $("#result-count").textContent = String(results.length);
+          $("#results-empty").hidden = results.length > 0;
+          const successful = results.filter((result) => result.status === "Synced to Sheets");
+          $("#kpi-count").textContent = successful.length.toLocaleString("en-IN");
+          $("#kpi-gst").textContent = formatMoney(successful.reduce((sum, item) => sum + (Number(item.gst_tax) || 0), 0));
+          $("#kpi-total").textContent = formatMoney(successful.reduce((sum, item) => sum + (Number(item.total_amount) || 0), 0));
+          $("#updated-label").textContent = results.length ? "Results are saved on this device" : "Your results will appear here";
+          const duplicateCounts = new Map();
+          for (const result of results) {
+            if (result.sessionId !== SESSION_ID) continue;
+            const key = normalizedDuplicateKey(result);
+            if (key) duplicateCounts.set(key, (duplicateCounts.get(key) || 0) + 1);
+          }
+          for (const result of results) {
+            const row = document.createElement("tr");
+            row.tabIndex = 0;
+            row.setAttribute("aria-label", `Inspect ${result.vendor || result.fileName}`);
+            row.addEventListener("click", (event) => {
+              if (!event.target.closest("a")) openDrawer(result);
+            });
+            row.addEventListener("keydown", (event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                openDrawer(result);
+              }
+            });
+
+            const values = [
+              ["date", formatDate(result.date)],
+              ["vendor", result.vendor || "—"],
+              ["invoice_number", result.invoice_number || "—"],
+              ["subtotal", formatMoney(result.subtotal)],
+              ["gst_tax", formatMoney(result.gst_tax)],
+              ["total_amount", formatMoney(result.total_amount)]
+            ];
+            values.forEach(([key, text], index) => {
+              const cell = document.createElement("td");
+              if (index === 1) {
+                const vendorName = document.createElement("span");
+                vendorName.textContent = text;
+                cell.append(vendorName);
+                const duplicateKey = result.sessionId === SESSION_ID ? normalizedDuplicateKey(result) : null;
+                const warnings = [];
+                if (duplicateKey && duplicateCounts.get(duplicateKey) > 1) {
+                  warnings.push(["Possible Duplicate", "Another invoice in this browser session has the same vendor and invoice number."]);
+                }
+                if (hasMathMismatch(result)) {
+                  warnings.push(["Math Check", "Subtotal plus GST / tax differs from total by more than ₹1.00."]);
+                }
+                if (warnings.length) {
+                  const badges = document.createElement("span");
+                  badges.className = "quality-badges";
+                  for (const [label, title] of warnings) {
+                    const warning = document.createElement("span");
+                    warning.className = "quality-badge";
+                    warning.textContent = label;
+                    warning.title = title;
+                    badges.append(warning);
+                  }
+                  cell.append(badges);
+                }
+              } else {
+                cell.textContent = text;
+              }
+              if (index === 1) cell.className = "cell-primary";
+              if (index === 3 || index === 5) cell.className = "money-cell tabular";
+              if (index === 4) cell.className = "gst-cell tabular";
+              if (key === "date") cell.classList.add("tabular");
+              row.append(cell);
+            });
+
+            const fileCell = document.createElement("td");
+            if (result.driveFileLink && safeDriveUrl(result.driveFileLink)) {
+              const link = document.createElement("a");
+              link.className = "file-link";
+              link.href = safeDriveUrl(result.driveFileLink).href;
+              link.target = "_blank";
+              link.rel = "noopener noreferrer";
+              link.textContent = result.renamedFile || result.fileName;
+              link.title = link.textContent;
+              link.addEventListener("click", (event) => event.stopPropagation());
+              fileCell.append(link);
+            } else {
+              fileCell.textContent = result.renamedFile || result.fileName;
+              fileCell.title = fileCell.textContent;
+              fileCell.className = "file-link";
+            }
+            row.append(fileCell);
+            const statusCell = document.createElement("td");
+            const badge = document.createElement("span");
+            badge.className = `status ${result.status === "Synced to Sheets" ? "status-synced" : "status-review"}`;
+            badge.textContent = result.status;
+            statusCell.append(badge);
+            row.append(statusCell);
+            body.append(row);
+          }
+          updateSheetLink();
+        }
+
+        function updateSheetLink() {
+          const link = $("#sheet-button");
+          const url = safeHttpUrl(readConfig().sheetUrl);
+          if (url && /(^|\.)docs\.google\.com$/i.test(url.hostname)) {
+            link.href = url.href;
+            link.removeAttribute("aria-disabled");
+            link.title = "Open configured Google Sheet in a new tab";
+            link.classList.remove("button-quiet");
+          } else {
+            link.href = "#";
+            link.setAttribute("aria-disabled", "true");
+            link.title = "Configure a Google Sheet URL first";
+          }
+        }
+
+        function normalizedRecord(payload, originalFileName) {
+          let data = payload;
+          if (Array.isArray(data)) data = data[0];
+          if (data && typeof data === "object" && data.body && typeof data.body === "object") data = data.body;
+          if (data && typeof data === "object" && data.data && typeof data.data === "object" && !("vendor" in data)) data = data.data;
+          if (data?.candidates?.[0]?.content?.parts) {
+            const text = data.candidates[0].content.parts.map((part) => part.text || "").join("").trim();
+            try { data = JSON.parse(text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "")); }
+            catch { throw new Error("The webhook returned Gemini output that was not valid JSON."); }
+          }
+          if (!data || typeof data !== "object" || Array.isArray(data)) {
+            throw new Error("The webhook response must be a JSON object containing invoice fields.");
+          }
+          const value = (keys) => {
+            for (const key of keys) {
+              if (Object.prototype.hasOwnProperty.call(data, key)) return data[key];
+            }
+            return null;
+          };
+          const text = (input) => {
+            if (input === null || input === undefined || input === "" || /^null$/i.test(String(input).trim())) return null;
+            return String(input).trim().slice(0, 500);
+          };
+          const number = (input) => {
+            if (input === null || input === undefined || input === "") return null;
+            if (typeof input === "number") return Number.isFinite(input) ? input : null;
+            const parsed = Number(String(input).replace(/[₹$€£,\s]/g, ""));
+            return Number.isFinite(parsed) ? parsed : null;
+          };
+          const date = text(value(["date", "Date", "invoice_date"]));
+          const vendor = text(value(["vendor", "Vendor", "vendor_name", "supplier"]));
+          const invoiceNumber = text(value(["invoice_number", "Invoice_Number", "invoiceNumber", "invoice_no"]));
+          const subtotal = number(value(["subtotal", "Subtotal", "sub_total"]));
+          const gstTax = number(value(["gst_tax", "GST_Tax", "gst", "tax", "tax_amount"]));
+          const total = number(value(["total_amount", "Total_Amount", "totalAmount", "total"]));
+          const currency = text(value(["currency", "Currency"])) || "INR";
+          const parsedDate = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00Z`) : null;
+          const validDate = parsedDate && !Number.isNaN(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === date;
+          const requestedStatus = text(value(["status", "Status"]));
+          const complete = !!(validDate && vendor && total !== null);
+          const needsReview = !complete || /review|error|fail/i.test(requestedStatus || "");
+          const extension = fileExtension(originalFileName);
+          const safeVendor = (vendor || "Needs_Review")
+            .normalize("NFKD")
+            .replace(/[<>:"/\\|?*\x00-\x1f]/g, "")
+            .trim()
+            .replace(/\s+/g, "_")
+            .slice(0, 60) || "Unknown";
+          const generatedName = `${validDate ? date : "Needs_Review"}_${safeVendor}${total === null ? "" : `_${total.toFixed(2)}`}${extension ? `.${extension}` : ""}`;
+          const renamedFile = text(value(["renamedFile", "renamed_file", "safeFileName", "file_name"])) || generatedName;
+          const driveFileLink = text(value(["drive_link", "driveLink", "driveFileLink", "drive_file_link", "fileLink", "webViewLink"]));
+          const raw = value(["raw", "extraction", "extracted_data"]) ?? data;
+          return {
+            id: makeId(),
+            sessionId: SESSION_ID,
+            date,
+            vendor,
+            invoice_number: invoiceNumber,
+            subtotal,
+            gst_tax: gstTax,
+            total_amount: total,
+            currency,
+            fileName: originalFileName,
+            renamedFile,
+            driveFileLink: safeDriveUrl(driveFileLink)?.href || null,
+            status: needsReview ? "Needs Review" : "Synced to Sheets",
+            reviewReason: text(value(["review_reason", "reviewReason"])) || (!complete ? "Some required fields could not be read with confidence." : null),
+            raw,
+            createdAt: new Date().toISOString()
+          };
+        }
+
+        function createDemoRecord(file, index) {
+          const template = DEMO_INVOICES[index % DEMO_INVOICES.length];
+          const { _needsReview, ...invoice } = template;
+          const vendorPart = (invoice.vendor || "Unclear_Receipt").replace(/[^a-z0-9]+/gi, "_").replace(/^_|_$/g, "");
+          const renamedFile = `${invoice.date || "Needs_Review"}_${vendorPart}${invoice.total_amount === null ? "" : `_${Number(invoice.total_amount).toFixed(2)}`}.${fileExtension(file.name)}`;
+          return {
+            id: makeId(),
+            sessionId: SESSION_ID,
+            ...invoice,
+            fileName: file.name,
+            renamedFile,
+            driveFileLink: null,
+            status: _needsReview ? "Needs Review" : "Synced to Sheets",
+            reviewReason: _needsReview ? "The sample receipt is intentionally incomplete so you can preview the review flow." : null,
+            raw: { ...invoice },
+            createdAt: new Date().toISOString()
+          };
+        }
+
+        async function sendToWebhook(file, webhookUrl, accessPasscode) {
+          const target = safeHttpUrl(webhookUrl, { allowLocal: true });
+          if (!target) throw new Error("The saved webhook URL is invalid. Use HTTPS, or localhost for local development.");
+          if (!accessPasscode) throw new Error("Enter the live access passcode in Settings & Webhook before processing.");
+          const form = new FormData();
+          form.append("data", file, file.name);
+          const controller = new AbortController();
+          const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+          let response;
+          let responseText;
+          try {
+            response = await fetch(target.href, {
+              method: "POST",
+              body: form,
+              signal: controller.signal,
+              headers: { Accept: "application/json", "X-Access-Passcode": accessPasscode },
+              credentials: "omit",
+              cache: "no-store",
+              redirect: "error"
+            });
+            responseText = await response.text();
+          } catch (error) {
+            if (error?.name === "AbortError") throw new Error("The webhook took longer than 30 seconds. Check n8n execution history and try again.");
+            throw new Error("Could not reach the webhook. Check the URL, CORS settings, and your network connection.");
+          } finally {
+            window.clearTimeout(timeout);
+          }
+          if (responseText.length > 1_000_000) throw new Error("The webhook response is too large. Return only the extracted invoice fields.");
+          if (response.status !== 200) {
+            const detail = responseText.slice(0, 180).replace(/\s+/g, " ").trim();
+            throw new Error(`Webhook returned HTTP ${response.status}; expected 200${detail ? `: ${detail}` : "."}`);
+          }
+          if (!responseText.trim()) throw new Error("The webhook returned an empty response. Configure n8n to respond with extracted JSON.");
+          let payload;
+          try { payload = JSON.parse(responseText); }
+          catch { throw new Error("The webhook response was not valid JSON. Check the n8n Respond to Webhook node."); }
+          return normalizedRecord(payload, file.name);
+        }
+
+        async function processQueue() {
+          if (isProcessing || !queue.some((entry) => entry.status === "Queued")) return;
+          const config = readConfig();
+          if (!isDemo) {
+            const endpoint = safeHttpUrl(config.webhookUrl, { allowLocal: true });
+            if (!endpoint) {
+              showToast("Webhook URL required", "Configure a valid HTTPS production webhook before using live mode.", "error");
+              openConfig();
+              return;
+            }
+            if (!readAccessPasscode()) {
+              showToast("Live access passcode required", "Enter your prospect passcode before triggering the live webhook.", "error");
+              openConfig();
+              $("#access-passcode").focus();
+              return;
+            }
+          }
+          isProcessing = true;
+          $("#extract-button-label").textContent = "Processing invoices…";
+          renderQueue();
+          let completed = 0;
+          const demoStartIndex = results.length;
+          const accessPasscode = isDemo ? "" : readAccessPasscode();
+          const initialQueue = queue.filter((entry) => entry.status === "Queued");
+          for (const entry of initialQueue) {
+            if (!queue.some((item) => item.id === entry.id)) continue;
+            entry.status = "Extracting via AI...";
+            renderQueue();
+            try {
+              let record;
+              if (isDemo) {
+                await new Promise((resolve) => window.setTimeout(resolve, 1500));
+                record = createDemoRecord(entry.file, demoStartIndex + completed);
+              } else {
+                record = await sendToWebhook(entry.file, config.webhookUrl, accessPasscode);
+              }
+              entry.status = record.status;
+              entry.resultId = record.id;
+              entry.retryable = false;
+              results.unshift(record);
+              saveResults();
+              renderResults();
+              if (record.status === "Needs Review") {
+                showToast("Invoice needs a quick review", record.reviewReason || `${entry.file.name} could not be fully verified.`, "info");
+              } else {
+                showToast("Invoice extracted", `${record.vendor} · ${formatMoney(record.total_amount)} added to your results.`);
+              }
+            } catch (error) {
+              entry.status = "Needs Review";
+              entry.retryable = true;
+              const failedRecord = {
+                id: makeId(),
+                sessionId: SESSION_ID,
+                date: null, vendor: null, invoice_number: null, subtotal: null, gst_tax: null, total_amount: null, currency: "INR",
+                fileName: entry.file.name,
+                renamedFile: entry.file.name,
+                driveFileLink: null,
+                status: "Needs Review",
+                reviewReason: error instanceof Error ? error.message : "The invoice could not be processed.",
+                raw: { error: error instanceof Error ? error.message : "Unknown processing error" },
+                createdAt: new Date().toISOString()
+              };
+              entry.resultId = failedRecord.id;
+              results.unshift(failedRecord);
+              saveResults();
+              renderResults();
+              showToast("Could not sync this invoice", failedRecord.reviewReason, "error");
+            }
+            completed += 1;
+            renderQueue();
+          }
+          isProcessing = false;
+          $("#extract-button-label").textContent = "Extract & Sync Invoices";
+          renderQueue();
+        }
+
+        function addFiles(fileList) {
+          const accepted = [];
+          for (const file of Array.from(fileList || [])) {
+            if (!isSupportedFile(file)) {
+              showToast("Unsupported file type", `${file.name} is not a PDF, JPG, PNG, or WEBP.`, "error");
+              continue;
+            }
+            if (file.size === 0) {
+              showToast("This file is empty", `${file.name} has no readable content.`, "error");
+              continue;
+            }
+            if (file.size > MAX_FILE_BYTES) {
+              showToast("File is too large", `${file.name} exceeds the 15 MB per-file limit.`, "error");
+              continue;
+            }
+            accepted.push({ id: makeId(), file, status: "Queued" });
+          }
+          if (accepted.length) {
+            queue.push(...accepted);
+            renderQueue();
+            showToast("Invoices added", `${accepted.length} ${accepted.length === 1 ? "file is" : "files are"} ready to extract.`);
+          }
+        }
+
+        function exportCsv() {
+          if (!results.length) {
+            showToast("Nothing to export yet", "Process an invoice first, then download your CSV.", "info");
+            return;
+          }
+          const headers = ["Date", "Vendor", "Invoice_Number", "Subtotal", "GST_Tax", "Total_Amount", "Currency", "Drive_File_Link", "Status", "File_Name", "Review_Reason"];
+          const lines = [
+            headers.map(escapeCsv).join(","),
+            ...results.map((result) => [
+              result.date, result.vendor, result.invoice_number, result.subtotal, result.gst_tax,
+              result.total_amount, result.currency, result.driveFileLink, result.status, result.renamedFile || result.fileName, result.reviewReason
+            ].map(escapeCsv).join(","))
+          ];
+          const blob = new Blob(["\uFEFF", lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const anchor = document.createElement("a");
+          anchor.href = url;
+          anchor.download = `billflow-invoices-${new Date().toISOString().slice(0, 10)}.csv`;
+          document.body.append(anchor);
+          anchor.click();
+          anchor.remove();
+          window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast("CSV downloaded", "Your invoice results are ready to open in Excel or Sheets.");
+        }
+
+        function escapePdfText(value) {
+          return String(value)
+            .replace(/[^\x20-\x7e]/g, "")
+            .replace(/([\\()])/g, "\\$1");
+        }
+
+        function buildSampleReceiptPdf() {
+          const textLine = (text, x, y, size = 10, font = "F1") =>
+            `BT /${font} ${size} Tf ${x} ${y} Td (${escapePdfText(text)}) Tj ET`;
+          const content = [
+            "q",
+            "0.31 0.27 0.90 rg 0 744 595 98 re f",
+            "1 1 1 rg",
+            textLine("BillFlow AI", 46, 794, 23, "F2"),
+            textLine("SAMPLE GST TAX INVOICE - NOT A VALID TAX INVOICE", 46, 770, 9),
+            "Q",
+            "0.06 0.09 0.16 rg",
+            textLine("BillFlow Demo Supplies", 46, 705, 16, "F2"),
+            textLine("GSTIN: 27ABCDE1234F1Z5 (sample)", 46, 684),
+            textLine("Invoice No: BF-DEMO-001", 360, 705, 10, "F2"),
+            textLine("Invoice Date: 30 Nov 2026", 360, 684),
+            textLine("Bill To: Demo Customer", 46, 640, 11, "F2"),
+            textLine("Description", 48, 590, 10, "F2"),
+            textLine("Qty", 365, 590, 10, "F2"),
+            textLine("Rate", 415, 590, 10, "F2"),
+            textLine("Amount (INR)", 480, 590, 10, "F2"),
+            "0.80 0.84 0.89 RG 0.7 w 46 578 m 550 578 l S",
+            textLine("Professional services", 48, 552),
+            textLine("1", 368, 552),
+            textLine("1,000.00", 415, 552),
+            textLine("1,000.00", 484, 552),
+            "0.80 0.84 0.89 RG 0.7 w 46 536 m 550 536 l S",
+            textLine("Subtotal", 370, 505),
+            textLine("INR 1,000.00", 475, 505, 10, "F2"),
+            textLine("CGST (9%)", 370, 482),
+            textLine("INR 90.00", 475, 482),
+            textLine("SGST (9%)", 370, 459),
+            textLine("INR 90.00", 475, 459),
+            "0.31 0.27 0.90 rg 350 423 200 25 re f",
+            "1 1 1 rg",
+            textLine("TOTAL DUE", 362, 432, 10, "F2"),
+            textLine("INR 1,180.00", 466, 432, 11, "F2"),
+            "0.06 0.09 0.16 rg",
+            textLine("Payment status: Paid (demo)", 46, 365),
+            textLine("This generated sample is for product testing only.", 46, 326, 9),
+            textLine("It is not a GST-compliant tax invoice and has no tax validity.", 46, 310, 9),
+            textLine("Upload this PDF in Demo Mode to preview the extraction flow.", 46, 280, 9),
+            ""
+          ].join("\n");
+          const encoder = new TextEncoder();
+          const objects = [
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>",
+            `<< /Length ${encoder.encode(content).length} >>\nstream\n${content}endstream`
+          ];
+          let pdf = "%PDF-1.4\n";
+          const offsets = [0];
+          objects.forEach((object, index) => {
+            offsets.push(encoder.encode(pdf).length);
+            pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+          });
+          const xrefOffset = encoder.encode(pdf).length;
+          pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+          for (const offset of offsets.slice(1)) {
+            pdf += `${String(offset).padStart(10, "0")} 00000 n \n`;
+          }
+          pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
+          return new Blob([pdf], { type: "application/pdf" });
+        }
+
+        function downloadSampleReceipt() {
+          if (!isDemo) return;
+          const url = URL.createObjectURL(buildSampleReceiptPdf());
+          const anchor = document.createElement("a");
+          anchor.href = url;
+          anchor.download = "BillFlow-Sample-GST-Invoice.pdf";
+          document.body.append(anchor);
+          anchor.click();
+          anchor.remove();
+          window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast("Sample invoice downloaded", "Upload BillFlow-Sample-GST-Invoice.pdf to try the demo.");
+        }
+
+        function detailTile(label, value) {
+          const tile = document.createElement("div");
+          tile.className = "detail-tile";
+          const labelNode = document.createElement("div");
+          labelNode.className = "detail-label";
+          labelNode.textContent = label;
+          const valueNode = document.createElement("div");
+          valueNode.className = "detail-value";
+          valueNode.textContent = value ?? "—";
+          tile.append(labelNode, valueNode);
+          return tile;
+        }
+
+        function openDrawer(result) {
+          lastFocusedElement = document.activeElement;
+          $("#drawer-title").textContent = result.vendor || result.fileName || "Invoice details";
+          $("#drawer-subtitle").textContent = result.fileName;
+          const raw = result.raw ?? {
+            date: result.date, vendor: result.vendor, invoice_number: result.invoice_number,
+            subtotal: result.subtotal, gst_tax: result.gst_tax, total_amount: result.total_amount,
+            currency: result.currency, status: result.status
+          };
+          $("#drawer-json").textContent = JSON.stringify(raw, null, 2);
+          const details = $("#drawer-details");
+          const duplicateKey = result.sessionId === SESSION_ID ? normalizedDuplicateKey(result) : null;
+          const duplicateCount = duplicateKey
+            ? results.filter((item) => item.sessionId === SESSION_ID && normalizedDuplicateKey(item) === duplicateKey).length
+            : 0;
+          const mathMismatch = hasMathMismatch(result);
+          details.replaceChildren(
+            detailTile("Invoice date", formatDate(result.date)),
+            detailTile("Invoice number", result.invoice_number),
+            detailTile("Subtotal", formatMoney(result.subtotal)),
+            detailTile("GST / Tax", formatMoney(result.gst_tax)),
+            detailTile("Total amount", formatMoney(result.total_amount)),
+            detailTile("Status", result.status),
+            ...(duplicateCount > 1 ? [detailTile("Duplicate check", "Possible duplicate in this session")] : []),
+            ...(mathMismatch ? [detailTile("Math check", "Subtotal + GST differs from total by more than ₹1.00")] : []),
+            ...(result.reviewReason ? [detailTile("Review note", result.reviewReason)] : [])
+          );
+          const fileLink = $("#drawer-file-link");
+          const validFileLink = result.driveFileLink && safeDriveUrl(result.driveFileLink);
+          fileLink.hidden = !validFileLink;
+          if (validFileLink) fileLink.href = validFileLink.href;
+          $("#drawer-backdrop").hidden = false;
+          $("#detail-drawer").classList.add("is-open");
+          $("#detail-drawer").removeAttribute("inert");
+          $("#detail-drawer").setAttribute("aria-hidden", "false");
+          $("#drawer-close").focus();
+        }
+
+        function closeDrawer() {
+          $("#detail-drawer").classList.remove("is-open");
+          $("#detail-drawer").setAttribute("inert", "");
+          $("#detail-drawer").setAttribute("aria-hidden", "true");
+          window.setTimeout(() => { $("#drawer-backdrop").hidden = true; }, 240);
+          if (lastFocusedElement instanceof HTMLElement) lastFocusedElement.focus();
+        }
+
+        function setActiveView(viewName) {
+          const titles = { workspace: "Workspace", settings: "Settings & Webhook", how: "How It Works" };
+          document.querySelectorAll("[data-view-panel]").forEach((panel) => {
+            panel.hidden = panel.dataset.viewPanel !== viewName;
+          });
+          document.querySelectorAll(".nav-item[data-view]").forEach((item) => {
+            if (item.dataset.view === viewName) item.setAttribute("aria-current", "page");
+            else item.removeAttribute("aria-current");
+          });
+          $("#view-title").textContent = titles[viewName] || titles.workspace;
+        }
+
+        function openConfig() {
+          const config = readConfig();
+          $("#webhook-url").value = config.webhookUrl;
+          $("#sheet-url").value = config.sheetUrl;
+          $("#access-passcode").value = readAccessPasscode();
+          setActiveView("settings");
+          $("#webhook-url").focus();
+        }
+
+        function updateDemoUi() {
+          $("#demo-toggle").setAttribute("aria-checked", String(isDemo));
+          $("#mode-label").textContent = isDemo ? "Your AI finance assistant is ready" : "Live webhook connection";
+          $("#sample-button").hidden = !isDemo;
+        }
+
+        updateDemoUi();
+        renderQueue();
+        renderResults();
+
+        $("#demo-toggle").addEventListener("click", () => {
+          isDemo = !isDemo;
+          try { localStorage.setItem(STORAGE.demo, String(isDemo)); }
+          catch { showToast("Preference could not be saved", "Demo mode will reset when this page is reloaded.", "info"); }
+          updateDemoUi();
+          showToast(isDemo ? "Demo mode enabled" : "Live mode enabled", isDemo ? "Files stay in this browser and sample results are simulated." : "Invoices will be sent to your configured n8n webhook.", "info");
+        });
+
+        document.querySelectorAll(".nav-item[data-view]").forEach((item) => {
+          item.addEventListener("click", () => {
+            if (item.dataset.view === "settings") openConfig();
+            else setActiveView(item.dataset.view);
+          });
+        });
+        $("#config-form").addEventListener("submit", (event) => {
+          event.preventDefault();
+          const webhookUrl = $("#webhook-url").value.trim();
+          const sheetUrl = $("#sheet-url").value.trim();
+          const accessPasscode = $("#access-passcode").value.trim();
+          if (accessPasscode.length > 256) {
+            showToast("Passcode is too long", "Use an access passcode of 256 characters or fewer.", "error");
+            $("#access-passcode").focus();
+            return;
+          }
+          if (webhookUrl && !safeHttpUrl(webhookUrl, { allowLocal: true })) {
+            showToast("Invalid webhook URL", "Use an HTTPS URL, or localhost/private IP for local testing.", "error");
+            $("#webhook-url").focus();
+            return;
+          }
+          if (sheetUrl) {
+            const parsedSheet = safeHttpUrl(sheetUrl);
+            if (!parsedSheet || !/(^|\.)docs\.google\.com$/i.test(parsedSheet.hostname)) {
+              showToast("Invalid Google Sheet URL", "Use a secure Google Sheets URL from docs.google.com.", "error");
+              $("#sheet-url").focus();
+              return;
+            }
+          }
+          try {
+            localStorage.setItem(STORAGE.config, JSON.stringify({ webhookUrl, sheetUrl }));
+            if (accessPasscode) sessionStorage.setItem(STORAGE.accessPasscode, accessPasscode);
+            else sessionStorage.removeItem(STORAGE.accessPasscode);
+          } catch {
+            showToast("Settings could not be saved", "Allow browser storage for this site and try again.", "error");
+            return;
+          }
+          updateSheetLink();
+          showToast("Settings saved", "Your connection details are stored in this browser.");
+        });
+
+        $("#file-input").addEventListener("change", (event) => {
+          addFiles(event.target.files);
+          event.target.value = "";
+        });
+        $("#dropzone").addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            $("#file-input").click();
+          }
+        });
+        const dropzone = $("#dropzone");
+        ["dragenter", "dragover"].forEach((eventName) => dropzone.addEventListener(eventName, (event) => {
+          event.preventDefault();
+          dropzone.classList.add("is-dragging");
+        }));
+        ["dragleave", "drop"].forEach((eventName) => dropzone.addEventListener(eventName, (event) => {
+          event.preventDefault();
+          dropzone.classList.remove("is-dragging");
+        }));
+        dropzone.addEventListener("drop", (event) => addFiles(event.dataTransfer?.files));
+        document.addEventListener("dragover", (event) => event.preventDefault());
+        $("#extract-button").addEventListener("click", processQueue);
+        $("#sample-button").addEventListener("click", downloadSampleReceipt);
+        $("#download-button").addEventListener("click", exportCsv);
+        $("#sheet-button").addEventListener("click", (event) => {
+          if ($("#sheet-button").getAttribute("aria-disabled") === "true") {
+            event.preventDefault();
+            showToast("Google Sheet not connected", "Add your Sheet URL under Settings & Webhook.", "info");
+            openConfig();
+          }
+        });
+        $("#clear-button").addEventListener("click", () => {
+          if (!results.length) {
+            showToast("No results to clear", "Your extraction results are already empty.", "info");
+            return;
+          }
+          if (!window.confirm("Clear all saved invoice results from this browser? This does not delete files or rows from Google Drive or Sheets.")) return;
+          results = [];
+          saveResults();
+          renderResults();
+          showToast("Results cleared", "This only cleared the results saved in this browser.");
+        });
+
+        $("#drawer-close").addEventListener("click", closeDrawer);
+        $("#drawer-done").addEventListener("click", closeDrawer);
+        $("#drawer-backdrop").addEventListener("click", closeDrawer);
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") {
+            if ($("#detail-drawer").classList.contains("is-open")) closeDrawer();
+            return;
+          }
+          if (event.key !== "Tab") return;
+          const dialog = $("#detail-drawer").classList.contains("is-open") ? $("#detail-drawer") : null;
+          if (!dialog) return;
+          const focusable = Array.from(dialog.querySelectorAll('button:not([disabled]), input:not([disabled]), a[href]:not([hidden])'))
+            .filter((element) => !element.closest("[hidden]"));
+          if (focusable.length === 0) return;
+          const first = focusable[0];
+          const last = focusable[focusable.length - 1];
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+          }
+        });
+
+        let savedCredit = null;
+        try { savedCredit = localStorage.getItem("billflow.credit.v1"); } catch { /* Optional portfolio customization. */ }
+        if (savedCredit) {
+          const credit = $("#credit-link");
+          credit.textContent = savedCredit.slice(0, 80);
+          credit.removeAttribute("href");
+        }
+      })();
+    </script>
+  </body>
+</html>

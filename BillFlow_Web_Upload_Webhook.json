@@ -1,0 +1,595 @@
+{
+  "name": "BillFlow Web Upload Webhook",
+  "nodes": [
+    {
+      "id": "14f35436-774e-470e-9e33-10785551423f",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "billflow-extract",
+        "responseMode": "responseNode",
+        "authentication": "none",
+        "options": {
+          "binaryPropertyName": "data",
+          "allowedOrigins": "*"
+        }
+      }
+    },
+    {
+      "id": "2ae13088-e14c-4424-9d9a-18a0bab51ccb",
+      "name": "Upload Invoice to Drive",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        220,
+        100
+      ],
+      "parameters": {
+        "resource": "file",
+        "operation": "upload",
+        "inputDataFieldName": "data",
+        "name": "={{ $binary.data.fileName }}",
+        "driveId": {
+          "__rl": true,
+          "value": "My Drive",
+          "mode": "list"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_INVOICES_INCOMING_FOLDER_ID",
+          "mode": "id"
+        },
+        "options": {}
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { contents: [{ parts: [{ text: 'Extract billing details from this invoice or receipt. Read all pages. Normalize dates to YYYY-MM-DD. Return null for missing or unreadable values. Do not guess. Return ONLY the requested JSON.' }, { inlineData: { mimeType: $binary.data.mimeType, data: $binary.data.data } }] }], generationConfig: { responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { date: { type: 'STRING', nullable: true }, vendor: { type: 'STRING', nullable: true }, invoice_number: { type: 'STRING', nullable: true }, subtotal: { type: 'NUMBER', nullable: true }, gst_tax: { type: 'NUMBER', nullable: true }, total_amount: { type: 'NUMBER', nullable: true }, currency: { type: 'STRING', nullable: true } }, required: ['date', 'vendor', 'invoice_number', 'subtotal', 'gst_tax', 'total_amount', 'currency'] } } } }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "d558e1be-51b9-41bf-8eb2-3cb6da4b77a3",
+      "name": "Extract with Gemini",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        440
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "29fdbb92-e253-41bf-bcbf-5e1ba01fb770",
+      "name": "Rejoin File and Extraction",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        880,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "function cleanText(value) {\n  if (value === null || value === undefined) return null;\n  const result = String(value).trim();\n  return result && !/^null$/i.test(result) ? result : null;\n}\n\nfunction cleanNumber(value) {\n  if (value === null || value === undefined || value === '') return null;\n  if (typeof value === 'number') return Number.isFinite(value) ? value : null;\n  const text = String(value).trim();\n  if (!text) return null;\n  const negative = /^\\(.*\\)$/.test(text);\n  const normalized = text.replace(/[(),₹$€£\\s]/g, '').replace(/,/g, '');\n  const parsed = Number(normalized);\n  if (!Number.isFinite(parsed)) return null;\n  return negative ? -Math.abs(parsed) : parsed;\n}\n\nfunction validIsoDate(value) {\n  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value ?? '')) return false;\n  const parsed = new Date(`${value}T00:00:00Z`);\n  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;\n}\n\nfunction safePart(value) {\n  return String(value ?? '')\n    .normalize('NFKD')\n    .replace(/[<>:\"/\\\\|?*\\x00-\\x1F]/g, '')\n    .replace(/\\s+/g, '_')\n    .replace(/_+/g, '_')\n    .replace(/^\\.+|\\.+$/g, '')\n    .slice(0, 60) || 'Unknown';\n}\n\nreturn items.map((item) => {\n  const source = item.json ?? {};\n  const response = source.body && typeof source.body === 'object' ? source.body : source;\n  let extracted = null;\n  let reviewReason = null;\n\n  if (source.error) {\n    reviewReason = 'Gemini request failed; check the API credential, quota, and file type.';\n  } else {\n    const text = response.candidates?.[0]?.content?.parts\n      ?.map((part) => part.text ?? '')\n      .join('')\n      .trim();\n    if (!text) {\n      reviewReason = 'Gemini returned no extractable text.';\n    } else {\n      try {\n        extracted = JSON.parse(text.replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/, ''));\n      } catch {\n        reviewReason = 'Gemini response was not valid JSON.';\n      }\n    }\n  }\n\n  const date = cleanText(extracted?.date);\n  const vendor = cleanText(extracted?.vendor);\n  const invoiceNumber = cleanText(extracted?.invoice_number);\n  const subtotal = cleanNumber(extracted?.subtotal);\n  const gstTax = cleanNumber(extracted?.gst_tax);\n  const totalAmount = cleanNumber(extracted?.total_amount);\n  const currency = cleanText(extracted?.currency)?.toUpperCase() ?? null;\n\n  if (!reviewReason && !validIsoDate(date)) reviewReason = 'Date is missing or not a valid YYYY-MM-DD date.';\n  if (!reviewReason && !vendor) reviewReason = 'Vendor could not be identified.';\n  if (!reviewReason && totalAmount === null) reviewReason = 'Total amount could not be identified.';\n\n  const status = reviewReason ? 'Needs_Review' : 'Processed';\n  const uploaded = $('Upload Invoice to Drive').first().json;\n  const webhook = $('Webhook').first();\n  const originalName = webhook.binary?.data?.fileName ?? uploaded.name ?? 'invoice';\n  const extension = originalName.match(/\\.[^.]+$/)?.[0] ?? '';\n  const baseName = status === 'Processed'\n    ? [date, safePart(vendor), safePart(totalAmount.toFixed(2).replace(/\\.?0+$/, ''))].join('_')\n    : null;\n\n  return {\n    json: {\n      fileId: uploaded.id ?? uploaded.fileId ?? null,\n      fileLink: uploaded.webViewLink ?? (uploaded.id ? `https://drive.google.com/open?id=${encodeURIComponent(uploaded.id)}` : null),\n      originalName,\n      date,\n      vendor,\n      invoice_number: invoiceNumber,\n      subtotal,\n      gst_tax: gstTax,\n      total_amount: totalAmount,\n      currency,\n      status,\n      review_reason: reviewReason,\n      safeFileName: baseName ? `${baseName}${extension}` : null,\n    },\n  };\n});"
+      },
+      "id": "01b23e46-0eb7-4e49-9ad2-3f9790f27468",
+      "name": "Normalize Invoice",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3dc8fd59-9aa4-478e-a432-550415feb710",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "Processed",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "edb70060-75ec-463c-b736-37831aeb08e1",
+      "name": "Is Extraction Complete?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "update",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $('Normalize Invoice').item.json.fileId }}",
+          "mode": "id"
+        },
+        "updateFields": {
+          "name": "={{ $('Normalize Invoice').item.json.safeFileName }}"
+        },
+        "options": {}
+      },
+      "id": "77a0c9cc-8b79-4ddb-90f4-4d49d49cd645",
+      "name": "Rename Processed Invoice",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1540,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_EXPENSE_TRACKER_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sheet1",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{ $('Normalize Invoice').item.json.date }}",
+            "Vendor": "={{ $('Normalize Invoice').item.json.vendor }}",
+            "Invoice_Number": "={{ $('Normalize Invoice').item.json.invoice_number }}",
+            "Subtotal": "={{ $('Normalize Invoice').item.json.subtotal }}",
+            "GST_Tax": "={{ $('Normalize Invoice').item.json.gst_tax }}",
+            "Total_Amount": "={{ $('Normalize Invoice').item.json.total_amount }}",
+            "Currency": "={{ $('Normalize Invoice').item.json.currency }}",
+            "Drive_File_Link": "={{ $('Normalize Invoice').item.json.fileLink }}",
+            "Status": "={{ $('Normalize Invoice').item.json.status }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Vendor",
+              "displayName": "Vendor",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Invoice_Number",
+              "displayName": "Invoice_Number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Subtotal",
+              "displayName": "Subtotal",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "GST_Tax",
+              "displayName": "GST_Tax",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Total_Amount",
+              "displayName": "Total_Amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Currency",
+              "displayName": "Currency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Drive_File_Link",
+              "displayName": "Drive_File_Link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "18e5a84e-9fd8-4212-89a6-31cf6fc2fe80",
+      "name": "Append Expense Row",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        1980,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_EXPENSE_TRACKER_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sheet1",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{ $('Normalize Invoice').item.json.date }}",
+            "Vendor": "={{ $('Normalize Invoice').item.json.vendor }}",
+            "Invoice_Number": "={{ $('Normalize Invoice').item.json.invoice_number }}",
+            "Subtotal": "={{ $('Normalize Invoice').item.json.subtotal }}",
+            "GST_Tax": "={{ $('Normalize Invoice').item.json.gst_tax }}",
+            "Total_Amount": "={{ $('Normalize Invoice').item.json.total_amount }}",
+            "Currency": "={{ $('Normalize Invoice').item.json.currency }}",
+            "Drive_File_Link": "={{ $('Normalize Invoice').item.json.fileLink }}",
+            "Status": "={{ $('Normalize Invoice').item.json.status }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Vendor",
+              "displayName": "Vendor",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Invoice_Number",
+              "displayName": "Invoice_Number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Subtotal",
+              "displayName": "Subtotal",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "GST_Tax",
+              "displayName": "GST_Tax",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Total_Amount",
+              "displayName": "Total_Amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Currency",
+              "displayName": "Currency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Drive_File_Link",
+              "displayName": "Drive_File_Link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "02eafadf-6494-4391-9e92-c01d935d9e53",
+      "name": "Append Needs Review Row",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        1980,
+        500
+      ]
+    },
+    {
+      "id": "d24eab00-4324-4bb8-8e22-ab04b80a7965",
+      "name": "Respond Success",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2200,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {\n  date: $('Normalize Invoice').item.json.date,\n  vendor: $('Normalize Invoice').item.json.vendor,\n  invoice_number: $('Normalize Invoice').item.json.invoice_number,\n  subtotal: $('Normalize Invoice').item.json.subtotal,\n  gst_tax: $('Normalize Invoice').item.json.gst_tax,\n  total_amount: $('Normalize Invoice').item.json.total_amount,\n  currency: $('Normalize Invoice').item.json.currency,\n  renamed_file: $('Normalize Invoice').item.json.safeFileName ?? $('Normalize Invoice').item.json.originalName,\n  drive_link: $('Normalize Invoice').item.json.fileLink,\n  status: $('Normalize Invoice').item.json.status,\n} }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type, X-Access-Passcode"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "POST, OPTIONS"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "1f242fb7-7fd1-4c7c-ad89-9307e8e12f4b",
+      "name": "Respond Needs Review",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2200,
+        500
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {\n  date: $('Normalize Invoice').item.json.date,\n  vendor: $('Normalize Invoice').item.json.vendor,\n  invoice_number: $('Normalize Invoice').item.json.invoice_number,\n  subtotal: $('Normalize Invoice').item.json.subtotal,\n  gst_tax: $('Normalize Invoice').item.json.gst_tax,\n  total_amount: $('Normalize Invoice').item.json.total_amount,\n  currency: $('Normalize Invoice').item.json.currency,\n  renamed_file: $('Normalize Invoice').item.json.safeFileName ?? $('Normalize Invoice').item.json.originalName,\n  drive_link: $('Normalize Invoice').item.json.fileLink,\n  status: $('Normalize Invoice').item.json.status,\n} }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type, X-Access-Passcode"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "POST, OPTIONS"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Upload Invoice to Drive",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Extract with Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Invoice to Drive": {
+      "main": [
+        [
+          {
+            "node": "Rejoin File and Extraction",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract with Gemini": {
+      "main": [
+        [
+          {
+            "node": "Rejoin File and Extraction",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Rejoin File and Extraction": {
+      "main": [
+        [
+          {
+            "node": "Normalize Invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Invoice": {
+      "main": [
+        [
+          {
+            "node": "Is Extraction Complete?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Extraction Complete?": {
+      "main": [
+        [
+          {
+            "node": "Rename Processed Invoice",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append Needs Review Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rename Processed Invoice": {
+      "main": [
+        [
+          {
+            "node": "Append Expense Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append Expense Row": {
+      "main": [
+        [
+          {
+            "node": "Respond Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append Needs Review Row": {
+      "main": [
+        [
+          {
+            "node": "Respond Needs Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "a53a0486-03ba-43b1-bf4b-356ac9df8f1e",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
