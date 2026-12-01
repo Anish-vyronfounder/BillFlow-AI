@@ -5,6 +5,7 @@ BillFlow AI is a standalone invoice and GST extraction demo for freelancers and 
 ## Architecture
 
 - **Frontend:** `index.html` is a responsive, dependency-free single-page app. There is no build step or API key in the browser.
+- **Branding:** `billflow-logo.png` is the production app logo and browser-tab icon; Vercel serves it as a static asset from the project root.
 - **Demo mode:** Simulates realistic results locally, including an incomplete receipt review case. No uploaded file is sent to a server in this mode.
 - **Live mode:** Sends one invoice at a time as `multipart/form-data` under the `data` field to an n8n production webhook. n8n should store the uploaded file in Drive, call Gemini, normalize its response, rename the file, append a row to Sheets, and return the documented JSON contract.
 - **Automation:** `BillFlow_Web_Upload_Webhook.json` is the importable HTTP upload workflow for this browser app. `Invoice_Expense_Extractor.json` remains a separate Drive-triggered workflow for folder-based automation.
@@ -94,6 +95,7 @@ If this folder is already a Git repository, do not rerun `git init` or `git remo
 ## Project files
 
 - `index.html` — standalone web application.
+- `billflow-logo.png` — BillFlow AI brand logo and site icon.
 - `vercel.json` — static deployment security headers.
 - `BillFlow_Web_Upload_Webhook.json` — browser upload webhook workflow export.
 - `Invoice_Expense_Extractor.json` — separate Drive-triggered workflow export.

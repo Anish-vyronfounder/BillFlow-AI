@@ -9,6 +9,8 @@
       content="BillFlow AI turns invoices and receipts into organized, searchable expense records."
     />
     <title>BillFlow AI — Invoice & GST Automation</title>
+    <link rel="icon" type="image/png" href="./billflow-logo.png" />
+    <link rel="apple-touch-icon" href="./billflow-logo.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -74,15 +76,16 @@
       .topbar-inner { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
       .brand { display: flex; align-items: center; gap: 11px; min-width: 0; text-decoration: none; }
       .brand-mark {
-        display: grid;
-        width: 38px;
-        height: 38px;
+        display: block;
+        width: 46px;
+        height: 40px;
         flex: 0 0 auto;
-        place-items: center;
-        color: #fff;
-        border-radius: 12px;
-        background: linear-gradient(145deg, #6366f1, #4338ca);
-        box-shadow: 0 5px 12px rgb(79 70 229 / 20%);
+      }
+      .brand-mark img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
       }
       .brand-copy { display: flex; align-items: center; gap: 11px; min-width: 0; }
       .brand-name { font: 800 17px/1 "Manrope", sans-serif; letter-spacing: -0.65px; white-space: nowrap; }
@@ -504,7 +507,7 @@
       <aside class="sidebar">
         <a class="brand" href="#" aria-label="BillFlow AI home">
           <span class="brand-mark" aria-hidden="true">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.5h7l4 4V20a1 1 0 0 1-1 1H7a2 2 0 0 1-2-2V5.5a2 2 0 0 1 2-2Z"/><path d="M14 3.5v5h5"/><path d="M8.5 13h7M8.5 16.5h7"/></svg>
+            <img src="./billflow-logo.png" alt="" width="445" height="380" />
           </span>
           <span class="brand-copy">
             <span class="brand-name">BillFlow AI</span>
