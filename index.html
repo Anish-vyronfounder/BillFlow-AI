@@ -338,6 +338,9 @@
       #connection-test-status[data-state="success"] { color: #047857; }
       #connection-test-status[data-state="checking"] { color: #4338ca; }
       #connection-test-status[data-state="warning"] { color: #b45309; }
+      .settings-form .field-hint[data-state="error"] { color: #b91c1c; }
+      .settings-form .field-hint[data-state="success"] { color: #047857; }
+      .settings-form .field-hint[data-state="warning"] { color: #b45309; }
 
       .drawer-backdrop { position: fixed; z-index: 19; inset: 0; background: rgb(15 23 42 / 30%); backdrop-filter: blur(2px); }
       .drawer-backdrop[hidden] { display: none; }
@@ -728,7 +731,7 @@
               <input class="text-input" id="sheet-tab" name="sheetTab" type="text" placeholder="e.g. Expenses" autocomplete="off" />
               <label class="form-label" for="access-passcode">X-Access-Passcode</label>
               <input class="text-input" id="access-passcode" name="accessPasscode" type="password" autocomplete="off" placeholder="Paste the n8n X-Access-Passcode" />
-              <div class="field-hint">Required by the production n8n workflow. Kept in this tab's session storage (including reloads) and sent in the <code>X-Access-Passcode</code> header. Enforce it in n8n; browser storage is not authentication.</div>
+              <div class="field-hint" id="access-passcode-hint" aria-live="polite">Required for live extraction. Kept in this tab's session storage and sent in <code>X-Access-Passcode</code>; enforce it in n8n.</div>
               <div class="modal-note">The webhook receives one file per request as <code>multipart/form-data</code> in <code>data</code>. Sheet and folder overrides are optional; leave them blank to use n8n's configured defaults.</div>
               <div class="modal-footer">
                 <button class="button" id="test-connection" type="button">Test Connection / Preflight</button>
@@ -1000,14 +1003,39 @@
         }
 
         function updateSourceHints() {
+          const webhookInput = $("#webhook-url").value.trim();
+          const webhookUrl = normalizeWebhookUrl(webhookInput || getDefaultWebhookUrl(), { allowLocal: true });
+          const webhookHint = $("#webhook-url-hint");
+          webhookHint.dataset.state = webhookInput && !webhookUrl ? "error" : webhookUrl ? "success" : "warning";
+          webhookHint.textContent = webhookInput && !webhookUrl
+            ? "Enter an HTTPS n8n host or the full /webhook/billflow-extract URL. Custom paths are not supported."
+            : webhookUrl
+              ? `Webhook endpoint ready: ${webhookUrl.href}`
+              : "No default is configured. Paste the n8n host or full production webhook URL; BillFlow adds /webhook/billflow-extract to a host.";
           const sheetId = googleSheetId($("#sheet-url").value);
-          $("#sheet-url-hint").textContent = sheetId
+          const sheetInput = $("#sheet-url").value.trim();
+          const sheetHint = $("#sheet-url-hint");
+          sheetHint.dataset.state = sheetId ? "success" : sheetInput ? "error" : "neutral";
+          sheetHint.textContent = sheetId
             ? `Spreadsheet ID detected: ${sheetId}. This ID will override the n8n default for uploads.`
-            : "Paste a valid HTTPS Google Sheets link; its ID will be detected and sent as a destination override.";
+            : sheetInput
+              ? "Invalid link. Use an HTTPS URL from docs.google.com/spreadsheets/d/SPREADSHEET_ID/…"
+              : "Optional: paste a Google Sheet URL to use its ID as the destination override.";
           const folderId = googleDriveFolderId($("#drive-folder").value);
-          $("#drive-folder-hint").textContent = folderId
+          const folderInput = $("#drive-folder").value.trim();
+          const folderHint = $("#drive-folder-hint");
+          folderHint.dataset.state = folderId ? "success" : folderInput ? "error" : "neutral";
+          folderHint.textContent = folderId
             ? `Drive folder ID detected: ${folderId}. This folder will override the n8n default for uploads.`
-            : "Paste a Google Drive folder link or folder ID; leave blank to use the n8n default destination.";
+            : folderInput
+              ? "Invalid folder. Paste a Drive folder URL or an ID with at least 10 letters, numbers, underscores, or hyphens."
+              : "Optional: paste a Google Drive folder link or ID; blank uses the n8n default.";
+          const passcodeHint = $("#access-passcode-hint");
+          const passcodePresent = !!$("#access-passcode").value.trim();
+          passcodeHint.dataset.state = passcodePresent ? "success" : "warning";
+          passcodeHint.textContent = passcodePresent
+            ? "Passcode entered for this tab. The preflight checks header permission; a live request verifies it against n8n Header Auth."
+            : "Required for live extraction. Enter the exact value configured in n8n Header Auth.";
         }
 
         function showToast(title, message, type = "success") {
@@ -1473,7 +1501,11 @@
           if (!responseText.trim()) throw new Error("The webhook returned an empty response. Configure n8n to respond with extracted JSON.");
           let payload;
           try { payload = JSON.parse(responseText); }
-          catch { throw new Error("The webhook response was not valid JSON. Check the n8n Respond to Webhook node."); }
+          catch {
+            const contentType = response.headers.get("content-type") || "unknown content type";
+            const looksLikeHtml = /^\s*(?:<!doctype html|<html)/i.test(responseText);
+            throw new Error(`The webhook returned ${looksLikeHtml ? "an HTML page" : "non-JSON content"} (${contentType}) instead of invoice JSON. Check the n8n production URL, authentication/proxy response, and Respond to Webhook node.`);
+          }
           return normalizedRecord(payload, file.name);
         }
 
@@ -1505,9 +1537,10 @@
           const demoStartIndex = results.length;
           const accessPasscode = isDemo ? "" : readAccessPasscode();
           const initialQueue = queue.filter((entry) => entry.status === "Queued");
-          for (const entry of initialQueue) {
+          for (const [index, entry] of initialQueue.entries()) {
             if (!queue.some((item) => item.id === entry.id)) continue;
             entry.status = "Extracting via AI...";
+            $("#extract-button-label").textContent = `Processing ${index + 1} of ${initialQueue.length}…`;
             renderQueue();
             try {
               let record;
@@ -1916,12 +1949,26 @@
             });
             const allowedOrigin = response.headers.get("access-control-allow-origin");
             if (!response.ok) {
+              if (response.status === 401 || response.status === 403) {
+                throw new Error(`OPTIONS was rejected with HTTP ${response.status}. Preflight must not require authentication; let OPTIONS through at the proxy and enforce X-Access-Passcode on POST.`);
+              }
               throw new Error(`The endpoint replied HTTP ${response.status} to OPTIONS. Configure your n8n reverse proxy to answer OPTIONS with 200 or 204.`);
             }
             if (endpoint.origin !== window.location.origin && allowedOrigin !== window.location.origin) {
               throw new Error("OPTIONS responded, but the allowed origin is missing or does not match https://billflow-inky-iota.vercel.app. Add this exact origin to n8n/proxy CORS.");
             }
-            status.textContent = `OPTIONS/CORS is reachable (${response.status}); the browser accepted the X-Access-Passcode header for this check. ${passcode ? "A real extraction is still needed to verify the passcode against n8n Header Auth." : "Enter and save the X-Access-Passcode before extracting."}`;
+            const allowedMethods = response.headers.get("access-control-allow-methods");
+            const allowedHeaders = response.headers.get("access-control-allow-headers");
+            const methods = allowedMethods?.split(",").map((value) => value.trim().toUpperCase()) || [];
+            const headers = allowedHeaders?.split(",").map((value) => value.trim().toLowerCase()) || [];
+            if (!allowedMethods || !allowedHeaders) {
+              throw new Error("OPTIONS is reachable, but the browser cannot inspect the CORS method/header allowlist. Expose Access-Control-Allow-Methods and Access-Control-Allow-Headers in the proxy response, then rerun this check.");
+            }
+            if (!methods.includes("POST") || !methods.includes("OPTIONS") ||
+                !headers.includes("x-access-passcode") || !headers.includes("content-type")) {
+              throw new Error(`CORS allowlist is incomplete (methods: ${allowedMethods}; headers: ${allowedHeaders}). Allow POST, OPTIONS, Content-Type, and X-Access-Passcode.`);
+            }
+            status.textContent = `Preflight verified (${response.status}): exact app origin, POST/OPTIONS, and Content-Type/X-Access-Passcode are allowed. ${passcode ? "This does not verify the passcode value; the first authorized upload checks n8n Header Auth." : "Enter the matching passcode before live extraction."}`;
             status.dataset.state = passcode ? "success" : "warning";
           } catch (error) {
             const reason = error?.name === "AbortError"
@@ -1938,8 +1985,10 @@
         }
 
         $("#test-connection").addEventListener("click", testConnection);
+        $("#webhook-url").addEventListener("input", updateSourceHints);
         $("#sheet-url").addEventListener("input", updateSourceHints);
         $("#drive-folder").addEventListener("input", updateSourceHints);
+        $("#access-passcode").addEventListener("input", updateSourceHints);
 
         $("#file-input").addEventListener("change", (event) => {
           addFiles(event.target.files);

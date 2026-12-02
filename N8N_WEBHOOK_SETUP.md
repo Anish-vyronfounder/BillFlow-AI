@@ -10,6 +10,15 @@ Import [BillFlow_Web_Upload_Webhook.json](./BillFlow_Web_Upload_Webhook.json) fo
 4. Save the private passcode in the app, then use **Test Connection / Preflight**. A successful check confirms the OPTIONS/CORS path is reachable and the browser is permitted to send the configured header. OPTIONS cannot prove that the private passcode matches n8n authentication; only an authorized extraction request can do that.
 5. Upload a small test invoice with Demo Mode off and verify the execution, renamed Drive file, response fields, and appended row.
 
+## Diagnose a failed connection or extraction
+
+- **Preflight 401/403:** the proxy is applying Header Auth to `OPTIONS`. Let OPTIONS return 200/204 without authentication; keep Header Auth enforced on POST.
+- **Preflight CORS failure or hidden allowlist:** allow the exact BillFlow origin, `POST, OPTIONS`, `Content-Type, X-Access-Passcode`, and expose `Access-Control-Allow-Methods` plus `Access-Control-Allow-Headers`. Do not add a trailing slash to the origin.
+- **Upload 401/403:** re-enter the exact passcode used by the Webhook Header Auth credential, then save Settings. Do not share the value in logs or support messages.
+- **Upload 5xx or non-JSON/HTML response:** inspect the n8n execution and reverse-proxy logs. Check Drive/Gemini/Sheets credentials, destination IDs/tab, and that both Respond to Webhook nodes return JSON only after the Sheets append.
+- **Needs_Review:** inspect the result's JSON drawer/review reason; missing or ambiguous invoice data is intentionally not guessed. A failed network/auth request can be retried from its queue row after fixing settings.
+- **Multiple files:** BillFlow sends queued files sequentially and reports the current count. This avoids concurrent destination writes and gives each failed file an independent retry action.
+
 ## 1. Import and configure the workflow
 
 1. Import `BillFlow_Web_Upload_Webhook.json` into n8n. It is intentionally inactive and uses the `POST /webhook/billflow-extract` endpoint when activated.
@@ -251,7 +260,7 @@ Both response nodes are configured to return the same JSON object after their re
 
 Respond only after Google Sheets append succeeds. If the workflow fails before the response node, n8n should return a non-200 and the frontend will display an error row.
 
-**CORS preflight:** The passcode header causes the browser to send an `OPTIONS` preflight before `POST`. The current n8n Webhook node method selector does not include `OPTIONS`; its Allowed Origins setting and Respond to Webhook headers do not answer that preflight. Configure the n8n hosting layer or reverse proxy to answer `OPTIONS` with the exact app origin, `POST, OPTIONS`, and `Content-Type, X-Access-Passcode`, and forward `POST` to n8n. The included `vercel.json` serves the static frontend; it is not a proxy for the separately hosted n8n origin and cannot answer that origin's preflight. Do not assume a successful curl POST proves browser CORS works.
+**CORS preflight:** The passcode header causes the browser to send an `OPTIONS` preflight before `POST`. The current n8n Webhook node method selector does not include `OPTIONS`; its Allowed Origins setting and Respond to Webhook headers do not answer that preflight. Configure the n8n hosting layer or reverse proxy to answer `OPTIONS` with the exact app origin, `POST, OPTIONS`, and `Content-Type, X-Access-Passcode`, and forward `POST` to n8n. The Settings connection test also reads the method/header allowlists, so expose `Access-Control-Allow-Methods` and `Access-Control-Allow-Headers` to the browser. The included `vercel.json` serves the static frontend; it is not a proxy for the separately hosted n8n origin and cannot answer that origin's preflight. Do not assume a successful curl POST proves browser CORS works.
 
 For an Nginx reverse proxy in front of n8n, adapt this exact-path example to your TLS server and upstream address. The proxy owns the CORS headers on both preflight and POST responses, hides duplicate CORS headers from n8n, answers preflight without requiring the passcode, and forwards POST (including `X-Access-Passcode`) to n8n for Header Auth:
 
@@ -260,10 +269,12 @@ location = /webhook/billflow-extract {
     proxy_hide_header Access-Control-Allow-Origin;
     proxy_hide_header Access-Control-Allow-Methods;
     proxy_hide_header Access-Control-Allow-Headers;
+    proxy_hide_header Access-Control-Expose-Headers;
 
     add_header Access-Control-Allow-Origin "https://billflow-inky-iota.vercel.app" always;
     add_header Access-Control-Allow-Methods "POST, OPTIONS" always;
     add_header Access-Control-Allow-Headers "Content-Type, X-Access-Passcode" always;
+    add_header Access-Control-Expose-Headers "Access-Control-Allow-Methods, Access-Control-Allow-Headers" always;
     add_header Access-Control-Max-Age "86400" always;
 
     if ($request_method = OPTIONS) {
