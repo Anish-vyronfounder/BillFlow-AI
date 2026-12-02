@@ -818,13 +818,32 @@
         function readConfig() {
           try {
             const value = JSON.parse(localStorage.getItem(STORAGE.config) || "{}");
+            const webhookUrl = typeof value.webhookUrl === "string" ? value.webhookUrl : "";
+            const storedSheetUrl = typeof value.sheetUrl === "string" ? value.sheetUrl : "";
+            const sheetUrl = storedSheetUrl && safeGoogleSheetUrl(storedSheetUrl) ? storedSheetUrl : "";
+            if (storedSheetUrl && !sheetUrl) {
+              localStorage.setItem(STORAGE.config, JSON.stringify({ webhookUrl, sheetUrl: "" }));
+            }
             return {
-              webhookUrl: typeof value.webhookUrl === "string" ? value.webhookUrl : "",
-              sheetUrl: typeof value.sheetUrl === "string" ? value.sheetUrl : ""
+              webhookUrl,
+              sheetUrl
             };
           } catch {
             showToast("Saved settings could not be read", "Your saved connections were reset. Configure the webhook again.", "error");
             return { webhookUrl: "", sheetUrl: "" };
+          }
+        }
+
+        function clearSavedSheetUrl() {
+          try {
+            const value = JSON.parse(localStorage.getItem(STORAGE.config) || "{}");
+            localStorage.setItem(STORAGE.config, JSON.stringify({
+              webhookUrl: typeof value.webhookUrl === "string" ? value.webhookUrl : "",
+              sheetUrl: ""
+            }));
+            return true;
+          } catch {
+            return false;
           }
         }
 
@@ -1690,6 +1709,14 @@
           if (sheetUrl) {
             const parsedSheet = safeGoogleSheetUrl(sheetUrl);
             if (!parsedSheet) {
+              $("#sheet-url").value = "";
+              const settingsCleared = clearSavedSheetUrl();
+              updateSheetLink();
+              if (!settingsCleared) {
+                showToast("Invalid Google Sheet URL", "Use an HTTPS Google Sheets link in the format docs.google.com/spreadsheets/d/…. Browser storage could not be cleared, so remove the invalid saved URL manually.", "error");
+                $("#sheet-url").focus();
+                return;
+              }
               showToast("Invalid Google Sheet URL", "Use an HTTPS Google Sheets link in the format docs.google.com/spreadsheets/d/…", "error");
               $("#sheet-url").focus();
               return;
