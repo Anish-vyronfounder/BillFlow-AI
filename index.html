@@ -598,8 +598,8 @@
           <div class="breadcrumb"><span>BillFlow AI</span><span class="breadcrumb-divider">/</span><strong id="view-title">Workspace</strong></div>
           <div class="topbar-actions">
             <label class="demo-control" for="demo-toggle">
-              <span id="mode-toggle-label">Demo Mode</span>
-              <button class="switch" id="demo-toggle" type="button" role="switch" aria-checked="true" aria-label="Toggle demo mode"></button>
+              <span id="mode-toggle-label">Live Mode</span>
+              <button class="switch" id="demo-toggle" type="button" role="switch" aria-checked="false" aria-label="Toggle demo mode"></button>
             </label>
           </div>
         </header>
@@ -609,7 +609,7 @@
       <section class="app-view" id="workspace-view" data-view-panel="workspace" aria-labelledby="workspace-title">
         <div class="view-heading">
           <div><h1 id="workspace-title">Workspace</h1><p>Upload invoices and review the extracted details.</p></div>
-          <span class="mode-chip" id="mode-chip" data-state="demo"><span class="live-dot" aria-hidden="true"></span><span id="mode-label">Local Demo · no external sync</span></span>
+          <span class="mode-chip" id="mode-chip" data-state="needs-setup"><span class="live-dot" aria-hidden="true"></span><span id="mode-label">Live Mode · setup required</span></span>
         </div>
         <div class="kpi-grid" aria-label="Invoice processing summary">
           <article class="kpi-card">
@@ -710,9 +710,9 @@
               <div class="field-hint">Use the active HTTPS production URL ending in <code>/webhook/billflow-extract</code>. HTTP is accepted only for localhost or 127.0.0.1 local development.</div>
               <label class="form-label" for="sheet-url">Google Sheet URL <span style="font-weight:400;color:#94a3b8">(optional)</span></label>
               <input class="text-input" id="sheet-url" name="sheetUrl" type="url" inputmode="url" placeholder="https://docs.google.com/spreadsheets/d/…" autocomplete="url" />
-              <label class="form-label" for="access-passcode">Access Passcode <span style="font-weight:400;color:#94a3b8">(optional, if required by n8n)</span></label>
+              <label class="form-label" for="access-passcode">X-Access-Passcode</label>
               <input class="text-input" id="access-passcode" name="accessPasscode" type="password" autocomplete="off" placeholder="Enter your prospect access passcode" />
-              <div class="field-hint">Kept only for this browser tab and sent in the <code>X-Access-Passcode</code> header only when provided. Enforce access on the n8n side; browser storage is not authentication.</div>
+              <div class="field-hint">Required by the production n8n workflow. Kept in this tab's session storage (including reloads) and sent in the <code>X-Access-Passcode</code> header. Enforce it in n8n; browser storage is not authentication.</div>
               <div class="modal-note">The webhook receives one file per request as <code>multipart/form-data</code> in the field <code>data</code>. Return the 10-field extraction JSON contract and configure CORS to allow this site.</div>
               <div class="modal-footer"><button class="button button-primary" type="submit">Save settings</button></div>
             </form>
@@ -775,7 +775,7 @@
         const STORAGE = {
           config: "billflow.config.v1",
           results: "billflow.results.v1",
-          demo: "billflow.demo.v1",
+          demo: "billflow.demo-mode.v2",
           session: "billflow.session.v1",
           accessPasscode: "billflow.access-passcode.v1"
         };
@@ -898,8 +898,8 @@
         }
 
         function readDemoMode() {
-          try { return localStorage.getItem(STORAGE.demo) !== "false"; }
-          catch { return true; }
+          try { return localStorage.getItem(STORAGE.demo) === "true"; }
+          catch { return false; }
         }
 
         function saveResults() {
@@ -1420,6 +1420,11 @@
               openConfig();
               return;
             }
+            if (!readAccessPasscode()) {
+              showToast("Passcode required", "Enter the X-Access-Passcode configured in the n8n Webhook Header Auth credential.", "error");
+              openConfig({ focusPasscode: true });
+              return;
+            }
           }
           isProcessing = true;
           $("#demo-toggle").disabled = true;
@@ -1703,23 +1708,27 @@
           $("#view-title").textContent = titles[viewName] || titles.workspace;
         }
 
-        function openConfig() {
+        function openConfig({ focusPasscode = false } = {}) {
           const config = readConfig();
           $("#webhook-url").value = config.webhookUrl;
           $("#sheet-url").value = config.sheetUrl;
           $("#access-passcode").value = readAccessPasscode();
           setActiveView("settings");
-          $("#webhook-url").focus();
+          (focusPasscode ? $("#access-passcode") : $("#webhook-url")).focus();
         }
 
         function updateDemoUi() {
-          const webhookConfigured = !isDemo && !!safeWebhookUrl(readConfig().webhookUrl, { allowLocal: true });
+          const webhookConfigured = !!safeWebhookUrl(readConfig().webhookUrl, { allowLocal: true });
+          const passcodeConfigured = !!readAccessPasscode();
           $("#demo-toggle").setAttribute("aria-checked", String(isDemo));
+          $("#demo-toggle").setAttribute("aria-label", isDemo ? "Switch to live mode" : "Switch to demo mode");
           $("#mode-toggle-label").textContent = isDemo ? "Demo Mode" : "Live Mode";
-          $("#mode-chip").dataset.state = isDemo ? "demo" : webhookConfigured ? "live-ready" : "needs-setup";
+          $("#mode-chip").dataset.state = isDemo ? "demo" : webhookConfigured && passcodeConfigured ? "live-ready" : "needs-setup";
           $("#mode-label").textContent = isDemo
-            ? "Local Demo · no external sync"
-            : webhookConfigured ? "Live mode · webhook URL saved" : "Live mode · add webhook in Settings";
+            ? "Demo Mode · sample processing only"
+            : !webhookConfigured ? "Live Mode · webhook setup required"
+              : !passcodeConfigured ? "Live Mode · passcode required"
+                : "Live Mode · configured for n8n sync";
           $("#sample-button").hidden = !isDemo;
         }
 

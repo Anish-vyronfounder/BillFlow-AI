@@ -9,7 +9,7 @@ Import [BillFlow_Web_Upload_Webhook.json](./BillFlow_Web_Upload_Webhook.json) fo
 3. On both **Rename Processed Invoice** and **Upload Invoice to Drive**, select the client Google Drive credential.
 4. On **Extract with Gemini**, configure an n8n Header Auth credential named `x-goog-api-key` and select it. Never put the Gemini key in this frontend or a workflow expression.
 5. On **Append Expense Row** and **Append Needs Review Row**, select the client Google Sheets credential and replace `REPLACE_WITH_EXPENSE_TRACKER_SHEET_ID` with the spreadsheet ID. Confirm the sheet tab and headers match `Expense_Tracker_Headers.csv`.
-6. **Webhook authentication is set to Header Auth in the exported workflow.** Create an n8n Header Auth credential with the exact header name `X-Access-Passcode` and a private passcode value, then select that credential on the Webhook node. Enter the same value in the app's Settings & Webhook panel. If you intentionally remove server authentication, change the Webhook node to `None` and leave the app passcode blank. Never store the passcode in a workflow Code node or commit it to Git.
+6. **Webhook authentication is set to Header Auth in the exported workflow.** Create an n8n Header Auth credential with the exact header name `X-Access-Passcode` and a private passcode value, then select that credential on the Webhook node. Enter the same value in the app's Settings & Webhook panel; the frontend requires a passcode before live extraction. Never store the passcode in a workflow Code node or commit it to Git.
 
 The workflow runs Drive upload and Gemini extraction from the same incoming binary, joins their outputs by position, and normalizes the extraction. The **Processed** branch renames the Drive file, appends the Sheets row, then responds. The **Needs_Review** branch leaves the Drive filename unchanged, appends the review row, then responds. Each branch has its own **Respond to Webhook** node and returns the frontend's ten required fields plus `line_items`. Gemini extracts `description`, `quantity`, `unit_price`, `amount`, and `gst_tax` per line item; the workflows save the array as JSON in the `Line_Items_JSON` sheet column.
 
@@ -292,7 +292,7 @@ Expect HTTP `200`, `Content-Type: application/json`, and all ten response keys f
 
 ## 5. Three-invoice QA
 
-Use three real test documents that you are authorized to process: a clear GST PDF, a tilted mobile receipt photo, and a second copy of the first invoice. Start with **Demo Mode off**, set the live webhook URL and passcode, and clear the browser results before the test.
+Use three test documents you are authorized to process: a clear GST PDF, a tilted mobile receipt photo, and a second copy of the first invoice. Live Mode is the default. Set the production webhook URL and passcode in Settings, then clear the browser results before the test.
 
 1. **Clean GST PDF:** upload the PDF. Expect one `Processed` row with normalized date, vendor, invoice number, subtotal, GST, total, renamed file and Drive link. Check that subtotal + GST is within ₹1 of total; if not, expect the warning badge.
 2. **Tilted phone receipt:** upload the image. Accept `Needs_Review` if vendor/total/date cannot be read; it must not be silently treated as a successful extraction. Confirm the original remains in Drive and the review reason is visible in the JSON drawer.
