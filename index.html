@@ -9,8 +9,8 @@
       content="BillFlow AI turns invoices and receipts into organized, searchable expense records."
     />
     <title>BillFlow AI — Invoice & GST Automation</title>
-    <link rel="icon" type="image/png" href="/billflow-logo.png" />
-    <link rel="apple-touch-icon" href="/billflow-logo.png" />
+    <link rel="icon" type="image/png" href="./billflow-logo.png" />
+    <link rel="apple-touch-icon" href="./billflow-logo.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -86,6 +86,15 @@
         width: 100%;
         height: 100%;
         object-fit: contain;
+      }
+      .brand-mark-fallback {
+        display: grid;
+        place-items: center;
+        border: 1px solid #dfe3ff;
+        border-radius: 12px;
+        background: linear-gradient(145deg, #f1f5ff, #e8fbf8);
+        color: #5146a5;
+        font: 800 20px/1 "Manrope", sans-serif;
       }
       .brand-copy { display: flex; align-items: center; gap: 11px; min-width: 0; }
       .brand-name { font: 800 17px/1 "Manrope", sans-serif; letter-spacing: -0.65px; white-space: nowrap; }
@@ -444,6 +453,8 @@
       .view-heading p { margin: 7px 0 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
       .mode-chip { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 7px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: #475569; font-size: 10px; font-weight: 650; }
       .mode-chip .live-dot { width: 7px; height: 7px; }
+      .mode-chip[data-state="demo"] .live-dot { background: var(--indigo); box-shadow: 0 0 0 3px var(--indigo-pale); }
+      .mode-chip[data-state="needs-setup"] .live-dot { background: #d97706; box-shadow: 0 0 0 3px #fef3c7; }
       .app-view .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 24px; }
       .app-view .workspace { grid-template-columns: minmax(0, 1fr); gap: 22px; margin: 0 0 22px; }
       .app-view .upload-panel { padding: 24px; }
@@ -483,8 +494,14 @@
         .sidebar .brand-tag { display: none; }
         .sidebar-nav { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 1px; }
         .nav-label, .sidebar-bottom { display: none; }
-        .nav-item { min-height: 37px; flex: 0 0 auto; gap: 7px; padding: 0 9px; font-size: 10px; }
+        .nav-item { min-height: 44px; flex: 0 0 auto; gap: 7px; padding: 0 9px; font-size: 10px; }
         .nav-item .icon { width: 15px; height: 15px; }
+        .button:not(.button-link) { min-height: 44px; }
+        .icon-button { width: 40px; height: 40px; }
+        .demo-control { min-height: 44px; }
+        .switch { width: 44px; height: 26px; }
+        .switch::after { top: 5px; }
+        .switch[aria-checked="true"]::after { transform: translateX(22px); }
         .app-topbar { position: static; min-height: 56px; padding: 0 17px; }
         .app-content { width: calc(100% - 32px); padding: 24px 0; }
         .view-heading { margin-bottom: 18px; }
@@ -554,8 +571,8 @@
     <div class="app-layout">
       <aside class="sidebar">
         <a class="brand" href="#" aria-label="BillFlow AI home">
-          <span class="brand-mark" aria-hidden="true">
-            <img src="./billflow-logo.png" alt="" width="445" height="380" />
+          <span class="brand-mark">
+            <img id="brand-logo" src="/billflow-logo.png" alt="BillFlow AI logo" width="445" height="380" />
           </span>
           <span class="brand-copy">
             <span class="brand-name">BillFlow AI</span>
@@ -581,7 +598,7 @@
           <div class="breadcrumb"><span>BillFlow AI</span><span class="breadcrumb-divider">/</span><strong id="view-title">Workspace</strong></div>
           <div class="topbar-actions">
             <label class="demo-control" for="demo-toggle">
-              <span>Demo Mode</span>
+              <span id="mode-toggle-label">Demo Mode</span>
               <button class="switch" id="demo-toggle" type="button" role="switch" aria-checked="true" aria-label="Toggle demo mode"></button>
             </label>
           </div>
@@ -592,7 +609,7 @@
       <section class="app-view" id="workspace-view" data-view-panel="workspace" aria-labelledby="workspace-title">
         <div class="view-heading">
           <div><h1 id="workspace-title">Workspace</h1><p>Upload invoices and review the extracted details.</p></div>
-          <span class="mode-chip"><span class="live-dot" aria-hidden="true"></span><span id="mode-label">Your AI finance assistant is ready</span></span>
+          <span class="mode-chip" id="mode-chip" data-state="demo"><span class="live-dot" aria-hidden="true"></span><span id="mode-label">Local Demo · no external sync</span></span>
         </div>
         <div class="kpi-grid" aria-label="Invoice processing summary">
           <article class="kpi-card">
@@ -690,7 +707,7 @@
             <form class="settings-form" id="config-form">
               <label class="form-label" for="webhook-url">n8n Production Webhook URL</label>
               <input class="text-input" id="webhook-url" name="webhookUrl" type="url" inputmode="url" placeholder="https://your-n8n.example.com/webhook/billflow-extract" autocomplete="url" />
-              <div class="field-hint">Use HTTPS for production. HTTP is accepted only for localhost or 127.0.0.1 local development.</div>
+              <div class="field-hint">Use the active HTTPS production URL ending in <code>/webhook/billflow-extract</code>. HTTP is accepted only for localhost or 127.0.0.1 local development.</div>
               <label class="form-label" for="sheet-url">Google Sheet URL <span style="font-weight:400;color:#94a3b8">(optional)</span></label>
               <input class="text-input" id="sheet-url" name="sheetUrl" type="url" inputmode="url" placeholder="https://docs.google.com/spreadsheets/d/…" autocomplete="url" />
               <label class="form-label" for="access-passcode">Access Passcode <span style="font-weight:400;color:#94a3b8">(optional, if required by n8n)</span></label>
@@ -796,6 +813,22 @@
         let lastFocusedElement = null;
         let toastSequence = 0;
         const SESSION_ID = getSessionId();
+        const brandLogo = $("#brand-logo");
+        brandLogo.addEventListener("error", () => {
+          if (brandLogo.dataset.relativeFallback !== "true") {
+            brandLogo.dataset.relativeFallback = "true";
+            brandLogo.src = "./billflow-logo.png";
+            return;
+          }
+          const mark = brandLogo.parentElement;
+          brandLogo.hidden = true;
+          mark.classList.add("brand-mark-fallback");
+          mark.textContent = "B";
+          mark.setAttribute("role", "img");
+          mark.setAttribute("aria-label", "BillFlow AI logo");
+        });
+        if (window.location.protocol === "file:") brandLogo.src = "./billflow-logo.png";
+        if (brandLogo.complete && !brandLogo.naturalWidth) brandLogo.dispatchEvent(new Event("error"));
 
         function getSessionId() {
           try {
@@ -818,11 +851,12 @@
         function readConfig() {
           try {
             const value = JSON.parse(localStorage.getItem(STORAGE.config) || "{}");
-            const webhookUrl = typeof value.webhookUrl === "string" ? value.webhookUrl : "";
+            const storedWebhookUrl = typeof value.webhookUrl === "string" ? value.webhookUrl : "";
             const storedSheetUrl = typeof value.sheetUrl === "string" ? value.sheetUrl : "";
+            const webhookUrl = storedWebhookUrl && safeWebhookUrl(storedWebhookUrl, { allowLocal: true }) ? storedWebhookUrl : "";
             const sheetUrl = storedSheetUrl && safeGoogleSheetUrl(storedSheetUrl) ? storedSheetUrl : "";
-            if (storedSheetUrl && !sheetUrl) {
-              localStorage.setItem(STORAGE.config, JSON.stringify({ webhookUrl, sheetUrl: "" }));
+            if ((storedWebhookUrl && !webhookUrl) || (storedSheetUrl && !sheetUrl)) {
+              localStorage.setItem(STORAGE.config, JSON.stringify({ webhookUrl, sheetUrl }));
             }
             return {
               webhookUrl,
@@ -883,6 +917,11 @@
           if (parsed.protocol === "https:") return parsed;
           const localHost = /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(parsed.hostname);
           return allowLocal && parsed.protocol === "http:" && localHost ? parsed : null;
+        }
+
+        function safeWebhookUrl(value, { allowLocal = false } = {}) {
+          const parsed = safeHttpUrl(value, { allowLocal });
+          return parsed && /(?:^|\/)webhook\/billflow-extract\/?$/i.test(parsed.pathname) ? parsed : null;
         }
 
         function safeDriveUrl(value) {
@@ -1322,8 +1361,8 @@
         }
 
         async function sendToWebhook(file, webhookUrl, accessPasscode) {
-          const target = safeHttpUrl(webhookUrl, { allowLocal: true });
-          if (!target) throw new Error("The saved webhook URL is invalid. Use HTTPS, or localhost for local development.");
+          const target = safeWebhookUrl(webhookUrl, { allowLocal: true });
+          if (!target) throw new Error("The saved webhook URL is invalid. Use the active HTTPS /webhook/billflow-extract URL, or localhost for local development.");
           const form = new FormData();
           form.append("data", file, file.name);
           const controller = new AbortController();
@@ -1352,6 +1391,12 @@
           if (responseText.length > 1_000_000) throw new Error("The webhook response is too large. Return only the extracted invoice fields.");
           if (response.status !== 200) {
             const detail = responseText.slice(0, 180).replace(/\s+/g, " ").trim();
+            if (response.status === 401 || response.status === 403) {
+              throw new Error(`Webhook authentication failed (HTTP ${response.status}). Verify the saved X-Access-Passcode matches the n8n Header Auth credential.`);
+            }
+            if (response.status >= 500) {
+              throw new Error(`The n8n webhook failed (HTTP ${response.status}). Check the n8n execution log and Drive, Gemini, and Sheets credentials${detail ? `: ${detail}` : "."}`);
+            }
             throw new Error(`Webhook returned HTTP ${response.status}; expected 200${detail ? `: ${detail}` : "."}`);
           }
           if (!responseText.trim()) throw new Error("The webhook returned an empty response. Configure n8n to respond with extracted JSON.");
@@ -1369,9 +1414,9 @@
           }
           const config = readConfig();
           if (!isDemo) {
-            const endpoint = safeHttpUrl(config.webhookUrl, { allowLocal: true });
+            const endpoint = safeWebhookUrl(config.webhookUrl, { allowLocal: true });
             if (!endpoint) {
-              showToast("Webhook URL required", "Configure a valid HTTPS production webhook before using live mode.", "error");
+              showToast("Webhook URL required", "Configure the active HTTPS /webhook/billflow-extract URL before using live mode.", "error");
               openConfig();
               return;
             }
@@ -1668,8 +1713,13 @@
         }
 
         function updateDemoUi() {
+          const webhookConfigured = !isDemo && !!safeWebhookUrl(readConfig().webhookUrl, { allowLocal: true });
           $("#demo-toggle").setAttribute("aria-checked", String(isDemo));
-          $("#mode-label").textContent = isDemo ? "Your AI finance assistant is ready" : "Live webhook connection";
+          $("#mode-toggle-label").textContent = isDemo ? "Demo Mode" : "Live Mode";
+          $("#mode-chip").dataset.state = isDemo ? "demo" : webhookConfigured ? "live-ready" : "needs-setup";
+          $("#mode-label").textContent = isDemo
+            ? "Local Demo · no external sync"
+            : webhookConfigured ? "Live mode · webhook URL saved" : "Live mode · add webhook in Settings";
           $("#sample-button").hidden = !isDemo;
         }
 
@@ -1701,8 +1751,8 @@
             $("#access-passcode").focus();
             return;
           }
-          if (webhookUrl && !safeHttpUrl(webhookUrl, { allowLocal: true })) {
-            showToast("Invalid webhook URL", "Use an HTTPS URL, or localhost for local testing.", "error");
+          if (webhookUrl && !safeWebhookUrl(webhookUrl, { allowLocal: true })) {
+            showToast("Invalid webhook URL", "Use the active HTTPS /webhook/billflow-extract URL, or localhost for local testing.", "error");
             $("#webhook-url").focus();
             return;
           }
@@ -1731,6 +1781,7 @@
             return;
           }
           updateSheetLink();
+          updateDemoUi();
           showToast("Settings saved", "Your connection details are stored in this browser.");
         });
 

@@ -80,6 +80,17 @@ npx vercel --prod
 
 The included `vercel.json` adds security headers and a CSP compatible with the inline standalone app and configurable HTTPS webhooks. Review/update the CSP if the app gains external scripts, fonts, or API hosts.
 
+### Post-deploy verification
+
+After pushing and waiting for Vercel to finish the production deployment:
+
+1. Open `https://billflow-inky-iota.vercel.app/` and confirm the page loads in Demo Mode with an empty queue and no invoices.
+2. Open `https://billflow-inky-iota.vercel.app/billflow-logo.png` directly; confirm the logo loads. The same root asset is used by the browser tab and the in-app brand. If it is missing, verify the file is included in the deployed project root.
+3. With no queued files or results, click **Extract & Sync Invoices**, **Download CSV**, and **Clear results**. Extract should be disabled; the other actions should show their empty-state feedback without creating a download.
+4. Click **Sample Receipt** and verify **BillFlow Demo Supplies**, **BF-DEMO-001**, **30 Nov 2026**, subtotal **₹1,000**, GST **₹180**, and total **₹1,180**. Reload and verify the processed result remains; Demo Mode must not contact n8n or show a Drive link.
+5. Check the workspace at 1440 × 900 and 390 × 844. Confirm no horizontal scrolling and that upload controls, results, and settings remain usable.
+6. Only after n8n is active and credentials/destination IDs are configured, use **Settings & Webhook** to save the production URL ending in `/webhook/billflow-extract`, the Google Sheet URL, and the matching passcode. Follow [N8N_WEBHOOK_SETUP.md](./N8N_WEBHOOK_SETUP.md) to verify CORS preflight, then upload one test invoice and confirm the n8n execution, Drive file, and Sheets row. Do not use a real customer invoice for this smoke test.
+
 **Hosting cost note:** Do not promise commercial use at ₹0. Vercel's Hobby plan terms restrict it to personal, non-commercial use; confirm current provider terms and pricing for your intended use. The n8n host, Gemini usage, Google services, domain, and client support may also have costs or quotas.
 
 ## Push to GitHub
