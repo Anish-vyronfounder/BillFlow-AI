@@ -146,6 +146,8 @@
       }
       .button:hover { border-color: var(--line-strong); background: #f8fafc; }
       .button:active { transform: translateY(1px); }
+      .button:disabled, .button[aria-disabled="true"] { opacity: .58; cursor: not-allowed; box-shadow: none; }
+      .button:disabled:hover, .button[aria-disabled="true"]:hover { border-color: var(--line); background: #fff; }
       .button-primary {
         border-color: var(--indigo);
         background: var(--indigo);
@@ -153,7 +155,7 @@
         box-shadow: 0 2px 4px rgb(79 70 229 / 17%);
       }
       .button-primary:hover { border-color: var(--indigo-dark); background: var(--indigo-dark); }
-      .button-primary:disabled { border-color: #a5b4fc; background: #a5b4fc; cursor: not-allowed; }
+      .button-primary:disabled, .button-primary:disabled:hover { border-color: #cbd5e1; background: #e2e8f0; color: #64748b; cursor: not-allowed; box-shadow: none; opacity: 1; }
       .button-quiet { border-color: transparent; background: transparent; }
       .button-quiet:hover { border-color: var(--line); background: #fff; }
       .button-small { min-height: 32px; padding: 0 10px; font-size: 11px; }
@@ -504,6 +506,47 @@
         .app-view .kpi-grid { grid-template-columns: 1fr; }
         .app-view .kpi-card { padding: 13px; }
         .settings-card, .checklist-card { padding: 17px; }
+        .upload-actions { flex-direction: column; }
+        .upload-actions .extract-button, .sample-button { width: 100%; min-height: 46px; }
+        .table-actions { align-items: stretch; flex-direction: column; }
+        .table-actions .button { width: 100%; min-height: 44px; }
+        .table-wrap { overflow: visible; }
+        table, tbody { display: block; width: 100%; }
+        thead { display: none; }
+        tbody tr {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+          margin: 0 10px 10px;
+          padding: 5px 12px;
+          border: 1px solid var(--line);
+          border-radius: 10px;
+          background: #fff;
+        }
+        td, th:first-child, td:first-child, th:last-child, td:last-child {
+          padding: 8px 0;
+        }
+        tbody td {
+          display: flex;
+          align-items: flex-start;
+          justify-content: space-between;
+          gap: 10px;
+          min-width: 0;
+          white-space: normal;
+          overflow-wrap: anywhere;
+          text-align: right;
+        }
+        tbody td::before {
+          flex: 0 0 36%;
+          color: var(--muted);
+          content: attr(data-label);
+          font-size: 9px;
+          font-weight: 650;
+          text-align: left;
+        }
+        tbody td.cell-primary { display: block; text-align: right; }
+        tbody td.cell-primary::before { float: left; }
+        tbody td.cell-primary .quality-badges { justify-content: flex-end; }
+        tbody tr:last-child td { border-bottom: 1px solid #f1f5f9; }
       }
     </style>
   </head>
@@ -938,7 +981,9 @@
           list.replaceChildren();
           $("#queue-count").textContent = `${queue.length} ${queue.length === 1 ? "file" : "files"}`;
           const hasQueuedFiles = queue.some((entry) => entry.status === "Queued");
-          $("#extract-button").disabled = isProcessing || (queue.length > 0 && !hasQueuedFiles);
+          const extractDisabled = isProcessing || !hasQueuedFiles;
+          $("#extract-button").disabled = extractDisabled;
+          $("#extract-button").setAttribute("aria-disabled", String(extractDisabled));
           $("#sample-button").disabled = isProcessing;
           if (!isProcessing) {
             $("#extract-button-label").textContent = queue.length > 0 && !hasQueuedFiles
@@ -1047,15 +1092,16 @@
             });
 
             const values = [
-              ["date", formatDate(result.date)],
-              ["vendor", result.vendor || "—"],
-              ["invoice_number", result.invoice_number || "—"],
-              ["subtotal", formatMoney(result.subtotal)],
-              ["gst_tax", formatMoney(result.gst_tax)],
-              ["total_amount", formatMoney(result.total_amount)]
+              ["date", "Date", formatDate(result.date)],
+              ["vendor", "Vendor", result.vendor || "—"],
+              ["invoice_number", "Invoice #", result.invoice_number || "—"],
+              ["subtotal", "Subtotal", formatMoney(result.subtotal)],
+              ["gst_tax", "GST / Tax", formatMoney(result.gst_tax)],
+              ["total_amount", "Total Amount", formatMoney(result.total_amount)]
             ];
-            values.forEach(([key, text], index) => {
+            values.forEach(([key, label, text], index) => {
               const cell = document.createElement("td");
+              cell.dataset.label = label;
               if (index === 1) {
                 const vendorName = document.createElement("span");
                 vendorName.textContent = text;
@@ -1091,6 +1137,7 @@
             });
 
             const fileCell = document.createElement("td");
+            fileCell.dataset.label = "Renamed File";
             if (result.driveFileLink && safeDriveUrl(result.driveFileLink)) {
               const link = document.createElement("a");
               link.className = "file-link";
@@ -1108,6 +1155,7 @@
             }
             row.append(fileCell);
             const statusCell = document.createElement("td");
+            statusCell.dataset.label = "Status";
             const badge = document.createElement("span");
             badge.className = `status ${statusClass(result.status)}`;
             badge.textContent = result.status;
