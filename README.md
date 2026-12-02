@@ -5,8 +5,9 @@ BillFlow AI is a live-first invoice and GST processing workspace for freelancers
 ## Architecture
 
 - **Frontend:** `index.html` is a responsive, dependency-free single-page app. There is no build step or API key in the browser.
+- **Runtime defaults:** `billflow-config.js` may contain a public default webhook URL for a managed deployment (set `webhookUrl` to an n8n host URL); the app's Settings value overrides it. Leave it blank for user-supplied settings. Never put passcodes or API keys in this file.
 - **Branding:** `billflow-logo.png` is the production app logo and browser-tab icon; Vercel serves it as a static asset from the project root.
-- **Live mode (default):** Sends one invoice at a time as `multipart/form-data` under the `data` field to the configured n8n production webhook, with the required `X-Access-Passcode` header. The app requires both the endpoint and passcode before extraction; the Google Sheet URL is optional and is used as a convenience link, while the actual destination sheet is configured in n8n.
+- **Live mode (default):** Sends one invoice at a time as `multipart/form-data` under the `data` field to the configured n8n production webhook, with the required `X-Access-Passcode` header. Paste an n8n host URL and the app adds `/webhook/billflow-extract`, or set a public default in `billflow-config.js` (never put secrets there). Optional Google Sheet and Drive folder links are parsed into per-request destination overrides; blank overrides use the workflow defaults.
 - **Demo mode (explicit toggle):** Generates a valid sample PDF locally, downloads and queues it, then extracts the known BillFlow Demo Supplies invoice entirely in the browser. No webhook, Drive, or Sheets request is made. Results and the selected mode persist in browser storage.
 - **Automation:** `BillFlow_Web_Upload_Webhook.json` is the importable HTTP upload workflow for this browser app. `Invoice_Expense_Extractor.json` remains a separate Drive-triggered workflow for folder-based automation.
 
@@ -18,7 +19,7 @@ BillFlow AI is a live-first invoice and GST processing workspace for freelancers
 - Invoice count, subtotal, GST, and grand-total KPIs; duplicate and subtotal-plus-tax math warnings.
 - Accessible JSON details drawer that only shows a Google Drive link when a valid Drive file URL or ID is returned.
 - Spreadsheet-ready CSV export with formula-injection protection and line items; empty actions announce accessible status messages.
-- Webhook and optional Google Sheet shortcut stored in localStorage; the required `X-Access-Passcode` is held in sessionStorage for the current tab and survives reloads. Enforce it server-side with n8n Header Auth.
+- Webhook, Google Sheet, Drive folder, and tab settings stored in localStorage; the required `X-Access-Passcode` is held in sessionStorage for the current tab and survives reloads. Enforce it server-side with n8n Header Auth. Settings include a browser OPTIONS/CORS connection check.
 - App-shell navigation separates the invoice Workspace, Settings & Webhook connection details, and a concise How It Works overview.
 
 ## Try it locally
@@ -37,11 +38,12 @@ The generated PDF is clearly marked as a sample and is not a valid tax invoice. 
 
 ## Configure live n8n processing
 
-1. Import `BillFlow_Web_Upload_Webhook.json` into n8n. Set up client-owned Google Drive and Google Sheets credentials, and a Gemini API key in n8n. Never put the Gemini key in this frontend or a public workflow export.
-2. Replace `REPLACE_WITH_WEB_UPLOAD_DESTINATION_FOLDER_ID` and `REPLACE_WITH_EXPENSE_TRACKER_SHEET_ID` in the upload workflow, and configure client-owned credentials. The exported Webhook node uses Header Auth: create and select a credential with header `X-Access-Passcode` and a private value, then enter that same value in the app. The frontend requires this passcode for live extraction. It accepts binary field `data` at `/webhook/billflow-extract` and responds with HTTP 200 JSON after the Sheets append succeeds.
-3. Configure CORS for the exact HTTPS origin hosting this page. `X-Access-Passcode` triggers a browser `OPTIONS` preflight; verify it at the n8n host or reverse proxy.
-4. In the app, open **Settings & Webhook** and save the production webhook URL, Google Sheet URL, and passcode. The URL and passcode are required for live extraction; the sheet URL is an optional shortcut and does not change the destination configured in n8n. The passcode remains in this tab's session storage across page reloads and is not stored in localStorage.
-5. Upload a test invoice and verify the n8n execution, Drive file, and appended sheet row.
+1. Import `BillFlow_Web_Upload_Webhook.json` into n8n. Bind client-owned Drive, Sheets, and Gemini credentials; set the default Drive folder, spreadsheet ID, and tab name. Never put the Gemini key in this frontend or a public workflow export.
+2. Bind a Webhook Header Auth credential with header `X-Access-Passcode` and a private value. The workflow accepts `data` at `/webhook/billflow-extract`; its response is returned after Drive/Sheets work succeeds.
+3. Keep the webhook upload folder separate from the `Invoice_Expense_Extractor.json` Drive-trigger inbox. The trigger workflow has no browser payload and uses its own defaults; use only one intake workflow per source folder.
+4. Configure the n8n host/proxy to answer preflight with origin `https://billflow-inky-iota.vercel.app`, methods `POST, OPTIONS`, and headers `Content-Type, X-Access-Passcode`. The static Vercel site does not proxy the separate n8n origin.
+5. In **Settings & Webhook**, paste the n8n host or full production URL, enter the matching passcode, and optionally paste a Sheet URL, Drive folder link/ID, and tab name to override n8n defaults. Click **Test Connection / Preflight**. The browser check tests OPTIONS/CORS and header permission; only a real extraction validates the passcode against Header Auth.
+6. With Demo Mode off, upload a small test invoice. Verify n8n execution, renamed Drive file, extracted response, and an appended row with the exact columns in `Expense_Tracker_Headers.csv`. Passcode stays in this tab's session storage; other settings are stored in localStorage.
 
 The configured passcode is only a lightweight access gate; storing it in a visitor's browser is not a secret or substitute for server-side authentication and rate limiting. Treat the webhook URL as public, enforce Header Auth in n8n, and avoid processing sensitive customer documents until privacy, retention, access, and operational controls have been reviewed.
 
@@ -93,7 +95,7 @@ After pushing and waiting for Vercel to finish the production deployment:
 3. With no queued files or results, click **Extract & Sync Invoices**, **Download CSV**, and **Clear results**. Extract should be disabled; the other actions should show their empty-state feedback without creating a download.
 4. Explicitly switch to Demo Mode to test **Sample Receipt**: verify **BillFlow Demo Supplies**, **BF-DEMO-001**, **30 Nov 2026**, subtotal **₹1,000**, GST **₹180**, and total **₹1,180**. Reload and verify the processed result remains; Demo Mode must not contact n8n or show a Drive link.
 5. Check the workspace at 1440 × 900 and 390 × 844. Confirm no horizontal scrolling and that upload controls, results, and settings remain usable.
-6. Only after n8n is active and credentials/destination IDs are configured, use **Settings & Webhook** to save the production URL ending in `/webhook/billflow-extract`, the Google Sheet URL, and the matching passcode. Follow [N8N_WEBHOOK_SETUP.md](./N8N_WEBHOOK_SETUP.md) to verify CORS preflight, then upload one test invoice and confirm the n8n execution, Drive file, and Sheets row. Do not use a real customer invoice for this smoke test.
+6. Only after n8n is active and credentials/destination IDs are configured, use **Settings & Webhook** to paste the n8n host or full production URL, enter the matching passcode, and optionally paste a Sheet URL, Drive folder link/ID, and tab name. Verify the parsed IDs, use **Test Connection / Preflight**, then upload one test invoice and confirm the n8n execution, Drive file, and Sheets row. The preflight check confirms CORS/header permission but cannot validate the passcode against Header Auth; the upload does that. Do not use a real customer invoice for this smoke test.
 
 **Hosting cost note:** Do not promise commercial use at ₹0. Vercel's Hobby plan terms restrict it to personal, non-commercial use; confirm current provider terms and pricing for your intended use. The n8n host, Gemini usage, Google services, domain, and client support may also have costs or quotas.
 
@@ -114,6 +116,7 @@ If this folder is already a Git repository, do not rerun `git init` or `git remo
 ## Project files
 
 - `index.html` — standalone web application.
+- `billflow-config.js` — optional public runtime defaults; do not store secrets here.
 - `billflow-logo.png` — BillFlow AI brand logo and site icon.
 - `vercel.json` — static deployment security headers.
 - `BillFlow_Web_Upload_Webhook.json` — browser upload webhook workflow export.

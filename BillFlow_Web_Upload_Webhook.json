@@ -29,7 +29,7 @@
       "type": "n8n-nodes-base.googleDrive",
       "typeVersion": 3,
       "notesInFlow": true,
-      "notes": "LIVE SETUP: bind the client Google Drive credential and replace REPLACE_WITH_WEB_UPLOAD_DESTINATION_FOLDER_ID. Keep this destination separate from the folder watched by Invoice_Expense_Extractor.json.",
+      "notes": "LIVE SETUP: bind the client Google Drive credential and set the default destination folder ID. A valid multipart driveFolderId overrides this default per upload. Keep the default destination separate from the folder watched by Invoice_Expense_Extractor.json.",
       "position": [
         220,
         100
@@ -46,7 +46,7 @@
         },
         "folderId": {
           "__rl": true,
-          "value": "REPLACE_WITH_WEB_UPLOAD_DESTINATION_FOLDER_ID",
+          "value": "={{ $('Webhook').first().json.body?.driveFolderId || 'REPLACE_WITH_WEB_UPLOAD_DESTINATION_FOLDER_ID' }}",
           "mode": "id"
         },
         "options": {}
@@ -168,12 +168,12 @@
         "operation": "append",
         "documentId": {
           "__rl": true,
-          "value": "REPLACE_WITH_EXPENSE_TRACKER_SHEET_ID",
+          "value": "={{ $('Webhook').first().json.body?.spreadsheetId || 'REPLACE_WITH_EXPENSE_TRACKER_SHEET_ID' }}",
           "mode": "id"
         },
         "sheetName": {
           "__rl": true,
-          "value": "REPLACE_WITH_EXPENSE_TRACKER_TAB_NAME",
+          "value": "={{ $('Webhook').first().json.body?.sheetTab || 'REPLACE_WITH_EXPENSE_TRACKER_TAB_NAME' }}",
           "mode": "name"
         },
         "columns": {
@@ -293,7 +293,7 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.6,
       "notesInFlow": true,
-      "notes": "LIVE SETUP: bind a client Google Sheets credential and replace REPLACE_WITH_EXPENSE_TRACKER_SHEET_ID and REPLACE_WITH_EXPENSE_TRACKER_TAB_NAME. Select the expense tab with headers from Expense_Tracker_Headers.csv.",
+      "notes": "LIVE SETUP: bind a client Google Sheets credential and set the default spreadsheet ID and tab name. Multipart spreadsheetId and sheetTab fields override these defaults per upload. Required headers are listed in Expense_Tracker_Headers.csv.",
       "position": [
         1980,
         200
@@ -304,12 +304,12 @@
         "operation": "append",
         "documentId": {
           "__rl": true,
-          "value": "REPLACE_WITH_EXPENSE_TRACKER_SHEET_ID",
+          "value": "={{ $('Webhook').first().json.body?.spreadsheetId || 'REPLACE_WITH_EXPENSE_TRACKER_SHEET_ID' }}",
           "mode": "id"
         },
         "sheetName": {
           "__rl": true,
-          "value": "REPLACE_WITH_EXPENSE_TRACKER_TAB_NAME",
+          "value": "={{ $('Webhook').first().json.body?.sheetTab || 'REPLACE_WITH_EXPENSE_TRACKER_TAB_NAME' }}",
           "mode": "name"
         },
         "columns": {
@@ -429,7 +429,7 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.6,
       "notesInFlow": true,
-      "notes": "LIVE SETUP: bind a client Google Sheets credential and replace REPLACE_WITH_EXPENSE_TRACKER_SHEET_ID and REPLACE_WITH_EXPENSE_TRACKER_TAB_NAME. Select the same expense tab and headers as Append Expense Row.",
+      "notes": "LIVE SETUP: bind a client Google Sheets credential and set the default spreadsheet ID and tab name. Multipart spreadsheetId and sheetTab fields override these defaults per upload. Use the same required headers as Append Expense Row.",
       "position": [
         1980,
         500

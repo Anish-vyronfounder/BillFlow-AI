@@ -2,18 +2,26 @@
 
 Import [BillFlow_Web_Upload_Webhook.json](./BillFlow_Web_Upload_Webhook.json) for the browser-upload flow. The existing `Invoice_Expense_Extractor.json` remains a separate Drive-triggered automation and cannot receive browser uploads.
 
+## Simplified setup flow
+
+1. Import the webhook workflow and bind its Google Drive, Google Sheets, Gemini, and Header Auth credentials once. Set the default upload folder, spreadsheet ID, and tab name in the workflow.
+2. In **Settings & Webhook**, paste either the n8n host URL (for example `https://n8n.example.com`) or the complete production webhook URL. BillFlow appends `/webhook/billflow-extract` when only the host is entered. Deployments can also set a public default in `billflow-config.js`; never put a passcode or API key in that file. For example, set its `webhookUrl` to `"https://n8n.example.com"` and redeploy.
+3. Optionally paste a Google Sheet URL and Drive folder link/ID. BillFlow extracts and displays their IDs, then sends them as per-upload overrides. Leave either blank to use the workflow's configured default. A tab name can also override the default tab.
+4. Save the private passcode in the app, then use **Test Connection / Preflight**. A successful check confirms the OPTIONS/CORS path is reachable and the browser is permitted to send the configured header. OPTIONS cannot prove that the private passcode matches n8n authentication; only an authorized extraction request can do that.
+5. Upload a small test invoice with Demo Mode off and verify the execution, renamed Drive file, response fields, and appended row.
+
 ## 1. Import and configure the workflow
 
 1. Import `BillFlow_Web_Upload_Webhook.json` into n8n. It is intentionally inactive and uses the `POST /webhook/billflow-extract` endpoint when activated.
-2. On **Upload Invoice to Drive**, choose the client Drive credential and replace `REPLACE_WITH_WEB_UPLOAD_DESTINATION_FOLDER_ID` with the destination folder. The node accepts binary property `data` and keeps the original filename.
+2. On **Upload Invoice to Drive**, choose the client Drive credential and set `REPLACE_WITH_WEB_UPLOAD_DESTINATION_FOLDER_ID` to the default destination folder. The node accepts binary property `data` and keeps the original filename. A valid `driveFolderId` multipart field overrides this default for that request.
 3. On both **Rename Processed Invoice** and **Upload Invoice to Drive**, select the client Google Drive credential.
 4. On **Extract with Gemini**, configure an n8n Header Auth credential for header `x-goog-api-key` and select it. Never put the Gemini key in this frontend or a workflow expression.
-5. On **Append Expense Row** and **Append Needs Review Row**, select the client Google Sheets credential and replace `REPLACE_WITH_EXPENSE_TRACKER_SHEET_ID` and `REPLACE_WITH_EXPENSE_TRACKER_TAB_NAME`. Confirm the tab's headers match `Expense_Tracker_Headers.csv`.
+5. On **Append Expense Row** and **Append Needs Review Row**, select the client Google Sheets credential and set `REPLACE_WITH_EXPENSE_TRACKER_SHEET_ID` and `REPLACE_WITH_EXPENSE_TRACKER_TAB_NAME`. Confirm the tab's exact headers match `Expense_Tracker_Headers.csv`: `Date`, `Vendor`, `Invoice_Number`, `Subtotal`, `GST_Tax`, `Total_Amount`, `Currency`, `Drive_File_Link`, `Status`, `Line_Items_JSON`. Request `spreadsheetId` and `sheetTab` fields override the workflow defaults.
 6. **Webhook authentication is set to Header Auth in the exported workflow.** Create an n8n Header Auth credential with the exact header name `X-Access-Passcode` and a private passcode value, then select that credential on the Webhook node. Enter the same value in the app's Settings & Webhook panel; the frontend requires a passcode before live extraction. Never store the passcode in a workflow Code node or commit it to Git.
 
 The workflow runs Drive upload and Gemini extraction from the same incoming binary, joins their outputs by position, and normalizes the extraction. The **Processed** branch renames the Drive file, appends the Sheets row, then responds. The **Needs_Review** branch leaves the Drive filename unchanged, appends the review row, then responds. Each branch has its own **Respond to Webhook** node and returns the frontend's ten required fields plus `line_items`. Gemini extracts `description`, `quantity`, `unit_price`, `amount`, and `gst_tax` per line item; the workflows save the array as JSON in the `Line_Items_JSON` sheet column.
 
-The original Drive-triggered workflow remains available for folder-based automation. Its trigger uses the separate `REPLACE_WITH_DRIVE_TRIGGER_INBOX_FOLDER_ID` placeholder. Keep the Drive-trigger inbox different from `REPLACE_WITH_WEB_UPLOAD_DESTINATION_FOLDER_ID`; otherwise each browser upload could also be picked up by the Drive trigger and processed twice. The workflows are independently imported and inactive; enable only the intake flow you intend to use.
+The original Drive-triggered workflow remains available for folder-based automation. It has no browser payload, so it uses its own bound Drive inbox and workflow-level Sheets defaults; per-upload overrides apply only to the browser webhook flow. Keep the Drive-trigger inbox different from `REPLACE_WITH_WEB_UPLOAD_DESTINATION_FOLDER_ID`; otherwise each browser upload could also be picked up by the Drive trigger and processed twice. Both exports are inactive templates. Bind credentials and IDs, test each workflow independently, and activate only the intake flow you intend to use (never two flows on the same incoming folder).
 
 The frontend limits files to 15 MB, below n8n's documented 16 MB Webhook payload limit, leaving room for multipart request overhead. Self-hosted n8n can change its limit with `N8N_PAYLOAD_SIZE_MAX`; verify the deployed instance limit before raising the frontend cap.
 

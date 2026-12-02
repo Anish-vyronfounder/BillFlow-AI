@@ -17,6 +17,12 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
+    <script>
+      window.BILLFLOW_CONFIG = window.BILLFLOW_CONFIG || Object.freeze({ webhookUrl: "" });
+      if (window.location.protocol !== "file:") {
+        document.write('<script src="./billflow-config.js"><\/script>');
+      }
+    </script>
     <style>
       :root {
         color-scheme: light;
@@ -328,6 +334,10 @@
       .field-hint { margin-top: 6px; color: #94a3b8; font-size: 9px; line-height: 1.5; }
       .modal-note { margin-top: 14px; padding: 10px; border-radius: 8px; background: #f8fafc; color: #64748b; font-size: 9px; line-height: 1.6; }
       .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 19px; }
+      #connection-test-status[data-state="error"] { color: #b91c1c; }
+      #connection-test-status[data-state="success"] { color: #047857; }
+      #connection-test-status[data-state="checking"] { color: #4338ca; }
+      #connection-test-status[data-state="warning"] { color: #b45309; }
 
       .drawer-backdrop { position: fixed; z-index: 19; inset: 0; background: rgb(15 23 42 / 30%); backdrop-filter: blur(2px); }
       .drawer-backdrop[hidden] { display: none; }
@@ -468,7 +478,7 @@
       .settings-form .form-label { margin-top: 16px; font-size: 11px; }
       .settings-form .text-input { min-height: 42px; font-size: 12px; }
       .settings-form .field-hint, .settings-form .modal-note { font-size: 10px; }
-      .settings-form .modal-footer { justify-content: flex-start; margin-top: 20px; }
+      .settings-form .modal-footer { flex-wrap: wrap; justify-content: flex-start; margin-top: 20px; }
       .settings-form .button { min-height: 38px; padding: 0 14px; }
       .checklist-card { padding: 22px; }
       .checklist { display: grid; gap: 16px; margin: 18px 0 0; padding: 0; list-style: none; }
@@ -706,15 +716,25 @@
             <p>These settings are stored in this browser. Your access passcode is kept only for this tab.</p>
             <form class="settings-form" id="config-form">
               <label class="form-label" for="webhook-url">n8n Production Webhook URL</label>
-              <input class="text-input" id="webhook-url" name="webhookUrl" type="url" inputmode="url" placeholder="https://your-n8n.example.com/webhook/billflow-extract" autocomplete="url" />
-              <div class="field-hint">Use the active HTTPS production URL ending in <code>/webhook/billflow-extract</code>. HTTP is accepted only for localhost or 127.0.0.1 local development.</div>
+              <input class="text-input" id="webhook-url" name="webhookUrl" type="url" inputmode="url" placeholder="https://your-n8n.example.com" autocomplete="url" />
+              <div class="field-hint" id="webhook-url-hint">Paste your n8n base URL or full production webhook URL; BillFlow adds <code>/webhook/billflow-extract</code> automatically.</div>
               <label class="form-label" for="sheet-url">Google Sheet URL <span style="font-weight:400;color:#94a3b8">(optional)</span></label>
               <input class="text-input" id="sheet-url" name="sheetUrl" type="url" inputmode="url" placeholder="https://docs.google.com/spreadsheets/d/…" autocomplete="url" />
+              <div class="field-hint" id="sheet-url-hint" aria-live="polite">Paste a spreadsheet link; its ID will be detected and sent as a destination override.</div>
+              <label class="form-label" for="drive-folder">Google Drive folder link or ID <span style="font-weight:400;color:#94a3b8">(optional)</span></label>
+              <input class="text-input" id="drive-folder" name="driveFolder" type="text" inputmode="url" placeholder="Paste a Drive folder link or folder ID" autocomplete="off" />
+              <div class="field-hint" id="drive-folder-hint" aria-live="polite">When provided, uploads use this folder instead of the workflow's default destination.</div>
+              <label class="form-label" for="sheet-tab">Google Sheet tab name <span style="font-weight:400;color:#94a3b8">(optional)</span></label>
+              <input class="text-input" id="sheet-tab" name="sheetTab" type="text" placeholder="e.g. Expenses" autocomplete="off" />
               <label class="form-label" for="access-passcode">X-Access-Passcode</label>
               <input class="text-input" id="access-passcode" name="accessPasscode" type="password" autocomplete="off" placeholder="Paste the n8n X-Access-Passcode" />
               <div class="field-hint">Required by the production n8n workflow. Kept in this tab's session storage (including reloads) and sent in the <code>X-Access-Passcode</code> header. Enforce it in n8n; browser storage is not authentication.</div>
-              <div class="modal-note">The webhook receives one file per request as <code>multipart/form-data</code> in the field <code>data</code>. Return the 10-field extraction JSON contract and configure CORS to allow this site.</div>
-              <div class="modal-footer"><button class="button button-primary" type="submit">Save settings</button></div>
+              <div class="modal-note">The webhook receives one file per request as <code>multipart/form-data</code> in <code>data</code>. Sheet and folder overrides are optional; leave them blank to use n8n's configured defaults.</div>
+              <div class="modal-footer">
+                <button class="button" id="test-connection" type="button">Test Connection / Preflight</button>
+                <button class="button button-primary" type="submit">Save settings</button>
+              </div>
+              <div class="field-hint" id="connection-test-status" role="status" aria-live="polite"></div>
             </form>
           </section>
           <aside class="checklist-card" aria-labelledby="checklist-title">
@@ -853,18 +873,22 @@
             const value = JSON.parse(localStorage.getItem(STORAGE.config) || "{}");
             const storedWebhookUrl = typeof value.webhookUrl === "string" ? value.webhookUrl : "";
             const storedSheetUrl = typeof value.sheetUrl === "string" ? value.sheetUrl : "";
-            const webhookUrl = storedWebhookUrl && safeWebhookUrl(storedWebhookUrl, { allowLocal: true }) ? storedWebhookUrl : "";
+            const webhookUrl = storedWebhookUrl
+              ? normalizeWebhookUrl(storedWebhookUrl, { allowLocal: true })?.href || getDefaultWebhookUrl()
+              : getDefaultWebhookUrl();
             const sheetUrl = storedSheetUrl && safeGoogleSheetUrl(storedSheetUrl) ? storedSheetUrl : "";
             if ((storedWebhookUrl && !webhookUrl) || (storedSheetUrl && !sheetUrl)) {
-              localStorage.setItem(STORAGE.config, JSON.stringify({ webhookUrl, sheetUrl }));
+              localStorage.setItem(STORAGE.config, JSON.stringify({ ...value, webhookUrl, sheetUrl }));
             }
             return {
               webhookUrl,
-              sheetUrl
+              sheetUrl,
+              driveFolderId: typeof value.driveFolderId === "string" ? value.driveFolderId : "",
+              sheetTab: typeof value.sheetTab === "string" ? value.sheetTab : ""
             };
           } catch {
             showToast("Saved settings could not be read", "Your saved connections were reset. Configure the webhook again.", "error");
-            return { webhookUrl: "", sheetUrl: "" };
+            return { webhookUrl: getDefaultWebhookUrl(), sheetUrl: "", driveFolderId: "", sheetTab: "" };
           }
         }
 
@@ -873,7 +897,9 @@
             const value = JSON.parse(localStorage.getItem(STORAGE.config) || "{}");
             localStorage.setItem(STORAGE.config, JSON.stringify({
               webhookUrl: typeof value.webhookUrl === "string" ? value.webhookUrl : "",
-              sheetUrl: ""
+              sheetUrl: "",
+              driveFolderId: typeof value.driveFolderId === "string" ? value.driveFolderId : "",
+              sheetTab: typeof value.sheetTab === "string" ? value.sheetTab : ""
             }));
             return true;
           } catch {
@@ -924,6 +950,21 @@
           return parsed && /(?:^|\/)webhook\/billflow-extract\/?$/i.test(parsed.pathname) ? parsed : null;
         }
 
+        function normalizeWebhookUrl(value, { allowLocal = false } = {}) {
+          const parsed = safeHttpUrl(String(value || "").trim(), { allowLocal });
+          if (!parsed) return null;
+          if (/(?:^|\/)webhook\/billflow-extract\/?$/i.test(parsed.pathname)) return parsed;
+          if (parsed.pathname === "/" && !parsed.search && !parsed.hash) {
+            parsed.pathname = "/webhook/billflow-extract";
+            return parsed;
+          }
+          return null;
+        }
+
+        function getDefaultWebhookUrl() {
+          return normalizeWebhookUrl(window.BILLFLOW_CONFIG?.webhookUrl, { allowLocal: true })?.href || "";
+        }
+
         function safeDriveUrl(value) {
           const parsed = safeHttpUrl(value);
           if (!parsed || parsed.hostname.toLowerCase() !== "drive.google.com") return null;
@@ -942,6 +983,31 @@
             /^\/spreadsheets\/d\/[a-z0-9_-]+(?:\/|$)/i.test(parsed.pathname)
             ? parsed
             : null;
+        }
+
+        function googleSheetId(value) {
+          const parsed = safeGoogleSheetUrl(value);
+          return parsed?.pathname.match(/^\/spreadsheets\/d\/([a-z0-9_-]+)/i)?.[1] || "";
+        }
+
+        function googleDriveFolderId(value) {
+          const input = String(value || "").trim();
+          if (/^[a-z0-9_-]{10,}$/i.test(input)) return input;
+          let parsed;
+          try { parsed = new URL(input); } catch { return ""; }
+          if (parsed.protocol !== "https:" || parsed.hostname.toLowerCase() !== "drive.google.com") return "";
+          return parsed.pathname.match(/^\/drive\/(?:u\/\d+\/)?folders\/([a-z0-9_-]{10,})(?:\/|$)/i)?.[1] || "";
+        }
+
+        function updateSourceHints() {
+          const sheetId = googleSheetId($("#sheet-url").value);
+          $("#sheet-url-hint").textContent = sheetId
+            ? `Spreadsheet ID detected: ${sheetId}. This ID will override the n8n default for uploads.`
+            : "Paste a valid HTTPS Google Sheets link; its ID will be detected and sent as a destination override.";
+          const folderId = googleDriveFolderId($("#drive-folder").value);
+          $("#drive-folder-hint").textContent = folderId
+            ? `Drive folder ID detected: ${folderId}. This folder will override the n8n default for uploads.`
+            : "Paste a Google Drive folder link or folder ID; leave blank to use the n8n default destination.";
         }
 
         function showToast(title, message, type = "success") {
@@ -1360,11 +1426,16 @@
           };
         }
 
-        async function sendToWebhook(file, webhookUrl, accessPasscode) {
+        async function sendToWebhook(file, webhookUrl, accessPasscode, config) {
           const target = safeWebhookUrl(webhookUrl, { allowLocal: true });
           if (!target) throw new Error("The saved webhook URL is invalid. Use the active HTTPS /webhook/billflow-extract URL, or localhost for local development.");
           const form = new FormData();
           form.append("data", file, file.name);
+          const spreadsheetId = googleSheetId(config.sheetUrl);
+          const driveFolderId = googleDriveFolderId(config.driveFolderId);
+          if (spreadsheetId) form.append("spreadsheetId", spreadsheetId);
+          if (driveFolderId) form.append("driveFolderId", driveFolderId);
+          if (config.sheetTab) form.append("sheetTab", config.sheetTab);
           const controller = new AbortController();
           const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
           let response;
@@ -1444,7 +1515,7 @@
                 await new Promise((resolve) => window.setTimeout(resolve, 1500));
                 record = createDemoRecord(entry.file, demoStartIndex + completed, entry.demoInvoice);
               } else {
-                record = await sendToWebhook(entry.file, config.webhookUrl, accessPasscode);
+                record = await sendToWebhook(entry.file, config.webhookUrl, accessPasscode, config);
               }
               entry.status = record.status;
               entry.resultId = record.id;
@@ -1712,7 +1783,10 @@
           const config = readConfig();
           $("#webhook-url").value = config.webhookUrl;
           $("#sheet-url").value = config.sheetUrl;
+          $("#drive-folder").value = config.driveFolderId;
+          $("#sheet-tab").value = config.sheetTab;
           $("#access-passcode").value = readAccessPasscode();
+          updateSourceHints();
           setActiveView("settings");
           (focusPasscode ? $("#access-passcode") : $("#webhook-url")).focus();
         }
@@ -1752,16 +1826,22 @@
         });
         $("#config-form").addEventListener("submit", (event) => {
           event.preventDefault();
-          const webhookUrl = $("#webhook-url").value.trim();
+          const webhookUrlInput = $("#webhook-url").value.trim();
+          const webhookUrl = webhookUrlInput
+            ? normalizeWebhookUrl(webhookUrlInput, { allowLocal: true })?.href || ""
+            : getDefaultWebhookUrl();
           const sheetUrl = $("#sheet-url").value.trim();
+          const driveFolderInput = $("#drive-folder").value.trim();
+          const driveFolderId = googleDriveFolderId(driveFolderInput);
+          const sheetTab = $("#sheet-tab").value.trim();
           const accessPasscode = $("#access-passcode").value.trim();
           if (accessPasscode.length > 256) {
             showToast("Passcode is too long", "Use an access passcode of 256 characters or fewer.", "error");
             $("#access-passcode").focus();
             return;
           }
-          if (webhookUrl && !safeWebhookUrl(webhookUrl, { allowLocal: true })) {
-            showToast("Invalid webhook URL", "Use the active HTTPS /webhook/billflow-extract URL, or localhost for local testing.", "error");
+          if (webhookUrlInput && !webhookUrl) {
+            showToast("Invalid webhook URL", "Use an HTTPS n8n base URL or the full /webhook/billflow-extract URL. Localhost is allowed for development.", "error");
             $("#webhook-url").focus();
             return;
           }
@@ -1781,18 +1861,85 @@
               return;
             }
           }
+          if (driveFolderInput && !driveFolderId) {
+            showToast("Invalid Google Drive folder", "Paste a Drive folder link or a folder ID containing at least 10 letters, numbers, underscores, or hyphens.", "error");
+            $("#drive-folder").focus();
+            return;
+          }
+          if (sheetTab.length > 100) {
+            showToast("Sheet tab name is too long", "Use a tab name of 100 characters or fewer.", "error");
+            $("#sheet-tab").focus();
+            return;
+          }
           try {
-            localStorage.setItem(STORAGE.config, JSON.stringify({ webhookUrl, sheetUrl }));
+            localStorage.setItem(STORAGE.config, JSON.stringify({
+              webhookUrl,
+              sheetUrl,
+              driveFolderId,
+              sheetTab
+            }));
             if (accessPasscode) sessionStorage.setItem(STORAGE.accessPasscode, accessPasscode);
             else sessionStorage.removeItem(STORAGE.accessPasscode);
           } catch {
             showToast("Settings could not be saved", "Allow browser storage for this site and try again.", "error");
             return;
           }
+          $("#webhook-url").value = webhookUrl;
           updateSheetLink();
+          updateSourceHints();
           updateDemoUi();
           showToast("Settings saved", "Your connection details are stored in this browser.");
         });
+
+        async function testConnection() {
+          const status = $("#connection-test-status");
+          const endpoint = normalizeWebhookUrl($("#webhook-url").value.trim() || getDefaultWebhookUrl(), { allowLocal: true });
+          const passcode = $("#access-passcode").value.trim();
+          if (!endpoint) {
+            status.textContent = "Enter an HTTPS n8n base URL or full /webhook/billflow-extract URL first.";
+            status.dataset.state = "error";
+            return;
+          }
+          status.textContent = "Checking the endpoint's OPTIONS response and browser CORS permission…";
+          status.dataset.state = "checking";
+          $("#test-connection").disabled = true;
+          const controller = new AbortController();
+          const timeout = window.setTimeout(() => controller.abort(), 12_000);
+          try {
+            const response = await fetch(endpoint.href, {
+              method: "OPTIONS",
+              headers: passcode ? { "X-Access-Passcode": passcode } : {},
+              signal: controller.signal,
+              credentials: "omit",
+              cache: "no-store",
+              redirect: "error"
+            });
+            const allowedOrigin = response.headers.get("access-control-allow-origin");
+            if (!response.ok) {
+              throw new Error(`The endpoint replied HTTP ${response.status} to OPTIONS. Configure your n8n reverse proxy to answer OPTIONS with 200 or 204.`);
+            }
+            if (endpoint.origin !== window.location.origin && allowedOrigin !== window.location.origin) {
+              throw new Error("OPTIONS responded, but the allowed origin is missing or does not match https://billflow-inky-iota.vercel.app. Add this exact origin to n8n/proxy CORS.");
+            }
+            status.textContent = `OPTIONS/CORS is reachable (${response.status}); the browser accepted the X-Access-Passcode header for this check. ${passcode ? "A real extraction is still needed to verify the passcode against n8n Header Auth." : "Enter and save the X-Access-Passcode before extracting."}`;
+            status.dataset.state = passcode ? "success" : "warning";
+          } catch (error) {
+            const reason = error?.name === "AbortError"
+              ? "The OPTIONS check timed out. Confirm the n8n host is reachable and the reverse proxy handles OPTIONS."
+              : error instanceof TypeError
+                ? "The browser could not read the OPTIONS response. This usually means CORS is missing, the origin is not allowed, or the endpoint is unreachable."
+                : error.message;
+            status.textContent = `${reason} Allow origin https://billflow-inky-iota.vercel.app, methods POST and OPTIONS, and header X-Access-Passcode.`;
+            status.dataset.state = "error";
+          } finally {
+            window.clearTimeout(timeout);
+            $("#test-connection").disabled = false;
+          }
+        }
+
+        $("#test-connection").addEventListener("click", testConnection);
+        $("#sheet-url").addEventListener("input", updateSourceHints);
+        $("#drive-folder").addEventListener("input", updateSourceHints);
 
         $("#file-input").addEventListener("change", (event) => {
           addFiles(event.target.files);
