@@ -38,12 +38,16 @@ The generated PDF is clearly marked as a sample and is not a valid tax invoice. 
 ## Configure live n8n processing
 
 1. Import `BillFlow_Web_Upload_Webhook.json` into n8n. Set up client-owned Google Drive and Google Sheets credentials, and a Gemini API key in n8n. Never put the Gemini key in this frontend or a public workflow export.
-2. Replace the incoming Drive folder and expense spreadsheet IDs and configure client-owned credentials. The exported Webhook node uses Header Auth: create and select a credential with header `X-Access-Passcode` and a private value, then enter that same value in the app. The frontend requires this passcode for live extraction. It accepts binary field `data` at `/webhook/billflow-extract` and responds with HTTP 200 JSON after the Sheets append succeeds.
+2. Replace `REPLACE_WITH_WEB_UPLOAD_DESTINATION_FOLDER_ID` and `REPLACE_WITH_EXPENSE_TRACKER_SHEET_ID` in the upload workflow, and configure client-owned credentials. The exported Webhook node uses Header Auth: create and select a credential with header `X-Access-Passcode` and a private value, then enter that same value in the app. The frontend requires this passcode for live extraction. It accepts binary field `data` at `/webhook/billflow-extract` and responds with HTTP 200 JSON after the Sheets append succeeds.
 3. Configure CORS for the exact HTTPS origin hosting this page. `X-Access-Passcode` triggers a browser `OPTIONS` preflight; verify it at the n8n host or reverse proxy.
 4. In the app, open **Settings & Webhook** and save the production webhook URL, Google Sheet URL, and passcode. The URL and passcode are required for live extraction; the sheet URL is an optional shortcut and does not change the destination configured in n8n. The passcode remains in this tab's session storage across page reloads and is not stored in localStorage.
 5. Upload a test invoice and verify the n8n execution, Drive file, and appended sheet row.
 
 The configured passcode is only a lightweight access gate; storing it in a visitor's browser is not a secret or substitute for server-side authentication and rate limiting. Treat the webhook URL as public, enforce Header Auth in n8n, and avoid processing sensitive customer documents until privacy, retention, access, and operational controls have been reviewed.
+
+### Automated UI test expectations
+
+Live Mode is the default, so tests for Demo Mode or the sample receipt must explicitly switch the mode control (`#demo-toggle`) to Demo Mode before checking sample-only controls or behavior. Tests for the default workspace should instead assert Live Mode and the setup-required status when no endpoint is configured. No TestSprite test definitions are stored in this repository; apply these expectations to the external TestSprite cases if they hard-code Demo Mode as the initial state.
 
 ### Webhook response contract
 

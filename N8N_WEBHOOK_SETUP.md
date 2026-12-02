@@ -5,15 +5,15 @@ Import [BillFlow_Web_Upload_Webhook.json](./BillFlow_Web_Upload_Webhook.json) fo
 ## 1. Import and configure the workflow
 
 1. Import `BillFlow_Web_Upload_Webhook.json` into n8n. It is intentionally inactive and uses the `POST /webhook/billflow-extract` endpoint when activated.
-2. On **Upload Invoice to Drive**, choose the client Drive credential and replace `REPLACE_WITH_INVOICES_INCOMING_FOLDER_ID` with the destination folder. The node accepts binary property `data` and keeps the original filename.
+2. On **Upload Invoice to Drive**, choose the client Drive credential and replace `REPLACE_WITH_WEB_UPLOAD_DESTINATION_FOLDER_ID` with the destination folder. The node accepts binary property `data` and keeps the original filename.
 3. On both **Rename Processed Invoice** and **Upload Invoice to Drive**, select the client Google Drive credential.
-4. On **Extract with Gemini**, configure an n8n Header Auth credential named `x-goog-api-key` and select it. Never put the Gemini key in this frontend or a workflow expression.
-5. On **Append Expense Row** and **Append Needs Review Row**, select the client Google Sheets credential and replace `REPLACE_WITH_EXPENSE_TRACKER_SHEET_ID` with the spreadsheet ID. Confirm the sheet tab and headers match `Expense_Tracker_Headers.csv`.
+4. On **Extract with Gemini**, configure an n8n Header Auth credential for header `x-goog-api-key` and select it. Never put the Gemini key in this frontend or a workflow expression.
+5. On **Append Expense Row** and **Append Needs Review Row**, select the client Google Sheets credential and replace `REPLACE_WITH_EXPENSE_TRACKER_SHEET_ID` and `REPLACE_WITH_EXPENSE_TRACKER_TAB_NAME`. Confirm the tab's headers match `Expense_Tracker_Headers.csv`.
 6. **Webhook authentication is set to Header Auth in the exported workflow.** Create an n8n Header Auth credential with the exact header name `X-Access-Passcode` and a private passcode value, then select that credential on the Webhook node. Enter the same value in the app's Settings & Webhook panel; the frontend requires a passcode before live extraction. Never store the passcode in a workflow Code node or commit it to Git.
 
 The workflow runs Drive upload and Gemini extraction from the same incoming binary, joins their outputs by position, and normalizes the extraction. The **Processed** branch renames the Drive file, appends the Sheets row, then responds. The **Needs_Review** branch leaves the Drive filename unchanged, appends the review row, then responds. Each branch has its own **Respond to Webhook** node and returns the frontend's ten required fields plus `line_items`. Gemini extracts `description`, `quantity`, `unit_price`, `amount`, and `gst_tax` per line item; the workflows save the array as JSON in the `Line_Items_JSON` sheet column.
 
-The original Drive-triggered workflow remains available for folder-based automation. Do not activate both approaches on the same incoming folder unless duplicate processing is intended.
+The original Drive-triggered workflow remains available for folder-based automation. Its trigger uses the separate `REPLACE_WITH_DRIVE_TRIGGER_INBOX_FOLDER_ID` placeholder. Keep the Drive-trigger inbox different from `REPLACE_WITH_WEB_UPLOAD_DESTINATION_FOLDER_ID`; otherwise each browser upload could also be picked up by the Drive trigger and processed twice. The workflows are independently imported and inactive; enable only the intake flow you intend to use.
 
 The frontend limits files to 15 MB, below n8n's documented 16 MB Webhook payload limit, leaving room for multipart request overhead. Self-hosted n8n can change its limit with `N8N_PAYLOAD_SIZE_MAX`; verify the deployed instance limit before raising the frontend cap.
 
@@ -243,7 +243,34 @@ Both response nodes are configured to return the same JSON object after their re
 
 Respond only after Google Sheets append succeeds. If the workflow fails before the response node, n8n should return a non-200 and the frontend will display an error row.
 
-**CORS preflight:** The passcode header causes the browser to send an `OPTIONS` preflight before `POST`. The Webhook node's Allowed Origins setting and Respond to Webhook headers do not guarantee that the host/reverse proxy answers OPTIONS. Configure the n8n hosting layer or reverse proxy to answer OPTIONS with the app origin, `POST, OPTIONS`, and `Content-Type, X-Access-Passcode`; forward POST to the n8n production webhook. Do not assume a successful curl POST proves browser CORS works. Do not add made-up environment variables: use the CORS settings actually exposed by your hosting platform/proxy.
+**CORS preflight:** The passcode header causes the browser to send an `OPTIONS` preflight before `POST`. The current n8n Webhook node method selector does not include `OPTIONS`; its Allowed Origins setting and Respond to Webhook headers do not answer that preflight. Configure the n8n hosting layer or reverse proxy to answer `OPTIONS` with the exact app origin, `POST, OPTIONS`, and `Content-Type, X-Access-Passcode`, and forward `POST` to n8n. The included `vercel.json` serves the static frontend; it is not a proxy for the separately hosted n8n origin and cannot answer that origin's preflight. Do not assume a successful curl POST proves browser CORS works.
+
+For an Nginx reverse proxy in front of n8n, adapt this exact-path example to your TLS server and upstream address. The proxy owns the CORS headers on both preflight and POST responses, hides duplicate CORS headers from n8n, answers preflight without requiring the passcode, and forwards POST (including `X-Access-Passcode`) to n8n for Header Auth:
+
+```nginx
+location = /webhook/billflow-extract {
+    proxy_hide_header Access-Control-Allow-Origin;
+    proxy_hide_header Access-Control-Allow-Methods;
+    proxy_hide_header Access-Control-Allow-Headers;
+
+    add_header Access-Control-Allow-Origin "https://billflow-inky-iota.vercel.app" always;
+    add_header Access-Control-Allow-Methods "POST, OPTIONS" always;
+    add_header Access-Control-Allow-Headers "Content-Type, X-Access-Passcode" always;
+    add_header Access-Control-Max-Age "86400" always;
+
+    if ($request_method = OPTIONS) {
+        return 204;
+    }
+
+    proxy_pass http://127.0.0.1:5678;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+If your n8n provider does not expose a reverse proxy, use its documented CORS/preflight feature or place a controlled API gateway in front of n8n. Do not add CORS headers to the Vercel static app as a substitute.
 
 ## 4. Vercel deploy and HTTPS smoke tests
 

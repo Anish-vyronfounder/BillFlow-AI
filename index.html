@@ -711,7 +711,7 @@
               <label class="form-label" for="sheet-url">Google Sheet URL <span style="font-weight:400;color:#94a3b8">(optional)</span></label>
               <input class="text-input" id="sheet-url" name="sheetUrl" type="url" inputmode="url" placeholder="https://docs.google.com/spreadsheets/d/…" autocomplete="url" />
               <label class="form-label" for="access-passcode">X-Access-Passcode</label>
-              <input class="text-input" id="access-passcode" name="accessPasscode" type="password" autocomplete="off" placeholder="Enter your prospect access passcode" />
+              <input class="text-input" id="access-passcode" name="accessPasscode" type="password" autocomplete="off" placeholder="Paste the n8n X-Access-Passcode" />
               <div class="field-hint">Required by the production n8n workflow. Kept in this tab's session storage (including reloads) and sent in the <code>X-Access-Passcode</code> header. Enforce it in n8n; browser storage is not authentication.</div>
               <div class="modal-note">The webhook receives one file per request as <code>multipart/form-data</code> in the field <code>data</code>. Return the 10-field extraction JSON contract and configure CORS to allow this site.</div>
               <div class="modal-footer"><button class="button button-primary" type="submit">Save settings</button></div>
@@ -1728,7 +1728,7 @@
             ? "Demo Mode · sample processing only"
             : !webhookConfigured ? "Live Mode · webhook setup required"
               : !passcodeConfigured ? "Live Mode · passcode required"
-                : "Live Mode · configured for n8n sync";
+                : "Live Mode · connection settings saved";
           $("#sample-button").hidden = !isDemo;
         }
 

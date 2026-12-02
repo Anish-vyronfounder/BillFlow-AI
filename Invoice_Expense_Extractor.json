@@ -13,7 +13,7 @@
         "triggerOn": "fileCreated",
         "folderToWatch": {
           "__rl": true,
-          "value": "REPLACE_WITH_INVOICES_INCOMING_FOLDER_ID",
+          "value": "REPLACE_WITH_DRIVE_TRIGGER_INBOX_FOLDER_ID",
           "mode": "id"
         },
         "options": {}
@@ -22,6 +22,8 @@
       "name": "New Invoice in Drive",
       "type": "n8n-nodes-base.googleDriveTrigger",
       "typeVersion": 1.2,
+      "notesInFlow": true,
+      "notes": "LIVE SETUP: bind a client Google Drive credential and replace REPLACE_WITH_DRIVE_TRIGGER_INBOX_FOLDER_ID. Keep this folder separate from the webhook workflow's upload destination to prevent duplicate processing.",
       "position": [
         0,
         300
@@ -41,6 +43,8 @@
       "name": "Download Invoice",
       "type": "n8n-nodes-base.googleDrive",
       "typeVersion": 3,
+      "notesInFlow": true,
+      "notes": "LIVE SETUP: bind the same client Google Drive credential as New Invoice in Drive.",
       "position": [
         220,
         300
@@ -76,6 +80,8 @@
       "name": "Extract with Gemini",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
+      "notesInFlow": true,
+      "notes": "LIVE SETUP: bind an n8n HTTP Header Auth credential for header x-goog-api-key. Do not put the Gemini API key in this workflow export.",
       "position": [
         660,
         440
@@ -161,6 +167,8 @@
       "name": "Rename Processed Invoice",
       "type": "n8n-nodes-base.googleDrive",
       "typeVersion": 3,
+      "notesInFlow": true,
+      "notes": "LIVE SETUP: bind a client Google Drive credential for the processed-file rename.",
       "position": [
         1540,
         200
@@ -177,7 +185,7 @@
         },
         "sheetName": {
           "__rl": true,
-          "value": "Sheet1",
+          "value": "REPLACE_WITH_EXPENSE_TRACKER_TAB_NAME",
           "mode": "name"
         },
         "columns": {
@@ -296,6 +304,8 @@
       "name": "Append Expense Row",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.6,
+      "notesInFlow": true,
+      "notes": "LIVE SETUP: bind a client Google Sheets credential and replace REPLACE_WITH_EXPENSE_TRACKER_SHEET_ID and REPLACE_WITH_EXPENSE_TRACKER_TAB_NAME. Select the expense tab with headers from Expense_Tracker_Headers.csv.",
       "position": [
         1760,
         300
