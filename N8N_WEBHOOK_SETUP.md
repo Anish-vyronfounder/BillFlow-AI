@@ -9,9 +9,9 @@ Import [BillFlow_Web_Upload_Webhook.json](./BillFlow_Web_Upload_Webhook.json) fo
 3. On both **Rename Processed Invoice** and **Upload Invoice to Drive**, select the client Google Drive credential.
 4. On **Extract with Gemini**, configure an n8n Header Auth credential named `x-goog-api-key` and select it. Never put the Gemini key in this frontend or a workflow expression.
 5. On **Append Expense Row** and **Append Needs Review Row**, select the client Google Sheets credential and replace `REPLACE_WITH_EXPENSE_TRACKER_SHEET_ID` with the spreadsheet ID. Confirm the sheet tab and headers match `Expense_Tracker_Headers.csv`.
-6. Configure **Webhook** authentication before public activation. To enforce the frontend's `X-Access-Passcode`, select **Header Auth** and create a matching n8n credential; the browser's sessionStorage passcode is not server-side protection. Then activate the workflow.
+6. **Webhook authentication is set to Header Auth in the exported workflow.** Create an n8n Header Auth credential with the exact header name `X-Access-Passcode` and a private passcode value, then select that credential on the Webhook node. Enter the same value in the app's Settings & Webhook panel. If you intentionally remove server authentication, change the Webhook node to `None` and leave the app passcode blank. Never store the passcode in a workflow Code node or commit it to Git.
 
-The workflow runs Drive upload and Gemini extraction from the same incoming binary, joins their outputs by position, and normalizes the extraction. The **Processed** branch renames the Drive file, appends the Sheets row, then responds. The **Needs_Review** branch leaves the Drive filename unchanged, appends the review row, then responds. Each branch has its own **Respond to Webhook** node and returns the same ten-field JSON contract.
+The workflow runs Drive upload and Gemini extraction from the same incoming binary, joins their outputs by position, and normalizes the extraction. The **Processed** branch renames the Drive file, appends the Sheets row, then responds. The **Needs_Review** branch leaves the Drive filename unchanged, appends the review row, then responds. Each branch has its own **Respond to Webhook** node and returns the frontend's ten required fields plus `line_items`. Gemini extracts `description`, `quantity`, `unit_price`, `amount`, and `gst_tax` per line item; the workflows save the array as JSON in the `Line_Items_JSON` sheet column.
 
 The original Drive-triggered workflow remains available for folder-based automation. Do not activate both approaches on the same incoming folder unless duplicate processing is intended.
 
@@ -209,9 +209,9 @@ The imported workflow already has one **Webhook** trigger and separate **Respond
 - Path: `billflow-extract`
 - Respond: **Using Respond to Webhook Node**
 - Options → **Binary Property**: `data`
-- Options → **Allowed Origins (CORS)**: `*` for this demo; restrict to the exact HTTPS Vercel origin in production if your n8n setup supports it.
+- Options → **Allowed Origins (CORS)**: `https://billflow-inky-iota.vercel.app` for this deployment. Update it if you use a Vercel preview URL or custom domain.
 
-Both response nodes are configured to return the same JSON object after their respective Google Sheets append:
+Both response nodes are configured to return the same JSON object after their respective Google Sheets append. The required frontend contract is the first ten fields; `line_items` is an additional array for the invoice detail drawer/CSV:
 
 - Respond With: **JSON**
 - Response Code: `200`
@@ -228,13 +228,14 @@ Both response nodes are configured to return the same JSON object after their re
   currency: $('Normalize Invoice').item.json.currency,
   renamed_file: $('Normalize Invoice').item.json.safeFileName ?? $('Normalize Invoice').item.json.originalName,
   drive_link: $('Normalize Invoice').item.json.fileLink,
-  status: $('Normalize Invoice').item.json.status
+  status: $('Normalize Invoice').item.json.status,
+  line_items: $('Normalize Invoice').item.json.line_items
 } }}
 ```
 
 - Options → Response Headers:
   - `Content-Type`: `application/json`
-  - `Access-Control-Allow-Origin`: `*`
+  - `Access-Control-Allow-Origin`: `https://billflow-inky-iota.vercel.app`
   - `Access-Control-Allow-Methods`: `POST, OPTIONS`
   - `Access-Control-Allow-Headers`: `Content-Type, X-Access-Passcode`
 
@@ -242,7 +243,7 @@ Both response nodes are configured to return the same JSON object after their re
 
 Respond only after Google Sheets append succeeds. If the workflow fails before the response node, n8n should return a non-200 and the frontend will display an error row.
 
-**CORS preflight:** The passcode header causes the browser to send an `OPTIONS` preflight before `POST`. The response-node headers apply to the POST response and may not handle OPTIONS. Verify preflight against your n8n version/reverse proxy; if needed, configure the proxy/API gateway to answer OPTIONS with the app origin, `POST, OPTIONS`, and `Content-Type, X-Access-Passcode`. Do not assume a successful curl POST proves browser CORS works.
+**CORS preflight:** The passcode header causes the browser to send an `OPTIONS` preflight before `POST`. The Webhook node's Allowed Origins setting and Respond to Webhook headers do not guarantee that the host/reverse proxy answers OPTIONS. Configure the n8n hosting layer or reverse proxy to answer OPTIONS with the app origin, `POST, OPTIONS`, and `Content-Type, X-Access-Passcode`; forward POST to the n8n production webhook. Do not assume a successful curl POST proves browser CORS works. Do not add made-up environment variables: use the CORS settings actually exposed by your hosting platform/proxy.
 
 ## 4. Vercel deploy and HTTPS smoke tests
 
@@ -297,7 +298,7 @@ Use three real test documents that you are authorized to process: a clear GST PD
 2. **Tilted phone receipt:** upload the image. Accept `Needs_Review` if vendor/total/date cannot be read; it must not be silently treated as a successful extraction. Confirm the original remains in Drive and the review reason is visible in the JSON drawer.
 3. **Duplicate bill:** upload the same PDF again in the same browser tab/session. Both matching rows should display a yellow **Possible Duplicate** badge (same normalized vendor + invoice number). Duplicates are warnings only; the app does not block the upload or delete either sheet row.
 
-Also verify: wrong passcode is rejected by n8n; missing passcode is stopped before fetch; an unreachable webhook produces a network error; a response over 30 seconds aborts; `201`/`204` is rejected because the UI contract requires `200`; malformed JSON is marked for review; a new tab does not inherit the passcode; and demo mode still works without any n8n URL or passcode.
+Also verify: wrong or missing passcode is rejected by n8n when Header Auth is enabled; an unreachable webhook produces a network error; a response over 30 seconds aborts; `201`/`204` is rejected because the UI contract requires `200`; malformed JSON is marked for review; a new tab does not inherit the passcode; and demo mode still works without any n8n URL or passcode.
 
 ## References
 

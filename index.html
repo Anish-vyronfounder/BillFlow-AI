@@ -173,7 +173,7 @@
       .hero-description { max-width: 785px; margin: 13px 0 25px; color: var(--muted); font-size: 14px; line-height: 1.75; }
       .hero-description strong { color: #475569; font-weight: 600; }
 
-      .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; margin-bottom: 22px; }
+      .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; margin-bottom: 22px; }
       .kpi-card {
         position: relative;
         min-height: 98px;
@@ -348,6 +348,7 @@
       .detail-label { color: #94a3b8; font-size: 9px; font-weight: 600; }
       .detail-value { margin-top: 5px; color: #334155; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums lining-nums; overflow-wrap: anywhere; }
       .drawer-link { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 16px; padding: 12px; border: 1px solid #e0e7ff; border-radius: 9px; background: #f8f8ff; color: var(--indigo); font-size: 10px; font-weight: 700; text-decoration: none; }
+      .drawer-link[hidden] { display: none; }
       .drawer-link:hover { border-color: #c7d2fe; background: #f1f2ff; }
       .drawer-footer { display: flex; justify-content: flex-end; padding: 14px 20px; border-top: 1px solid #eef2f6; }
 
@@ -358,6 +359,10 @@
       .toast.info .toast-icon { background: #e0e7ff; color: #4f46e5; }
       .toast-copy strong { display: block; color: #1e293b; font-size: 10px; }
       .toast-copy span { display: block; margin-top: 3px; color: #64748b; font-size: 9px; line-height: 1.5; }
+      .status-banner { margin: 0 0 18px; padding: 11px 14px; border: 1px solid #c7d2fe; border-radius: 9px; background: #eef2ff; color: #3730a3; font-size: 12px; line-height: 1.5; }
+      .status-banner.error { border-color: #fecaca; background: #fef2f2; color: #991b1b; }
+      .status-banner.success { border-color: #bbf7d0; background: #f0fdf4; color: #166534; }
+      .status-banner[hidden] { display: none; }
 
       @media (max-width: 850px) {
         .workspace { grid-template-columns: minmax(0, 1fr) 248px; gap: 12px; }
@@ -437,7 +442,7 @@
       .view-heading p { margin: 7px 0 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
       .mode-chip { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 7px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: #475569; font-size: 10px; font-weight: 650; }
       .mode-chip .live-dot { width: 7px; height: 7px; }
-      .app-view .kpi-grid { margin: 0 0 24px; }
+      .app-view .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 24px; }
       .app-view .workspace { grid-template-columns: minmax(0, 1fr); gap: 22px; margin: 0 0 22px; }
       .app-view .upload-panel { padding: 24px; }
       .app-view .dropzone { min-height: 190px; }
@@ -540,6 +545,7 @@
         </header>
 
         <main class="app-content">
+      <div class="status-banner" id="status-banner" role="status" aria-live="polite" aria-atomic="true" hidden></div>
       <section class="app-view" id="workspace-view" data-view-panel="workspace" aria-labelledby="workspace-title">
         <div class="view-heading">
           <div><h1 id="workspace-title">Workspace</h1><p>Upload invoices and review the extracted details.</p></div>
@@ -555,6 +561,11 @@
             <div class="kpi-top"><span>Total GST / Tax Extracted</span><span class="kpi-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5 5 19M7 7h.01M17 17h.01"/><circle cx="7" cy="7" r="2"/><circle cx="17" cy="17" r="2"/></svg></span></div>
             <div class="kpi-value tabular" id="kpi-gst">₹0.00</div>
             <div class="kpi-caption">Across all processed invoices</div>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-top"><span>Subtotal Extracted</span><span class="kpi-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14M5 12h14M5 19h14"/><circle cx="8" cy="5" r="1"/><circle cx="16" cy="12" r="1"/></svg></span></div>
+            <div class="kpi-value tabular" id="kpi-subtotal">₹0.00</div>
+            <div class="kpi-caption">Before GST / tax</div>
           </article>
           <article class="kpi-card">
             <div class="kpi-top"><span>Grand Total Value</span><span class="kpi-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h3"/></svg></span></div>
@@ -579,11 +590,11 @@
             <div class="queue-empty">Your invoices will appear here</div>
           </div>
           <div class="upload-actions">
-            <button class="button button-primary extract-button" id="extract-button" type="button" disabled>
+            <button class="button button-primary extract-button" id="extract-button" type="button">
               <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3ZM19 16l1 2.5 2.5 1-2.5 1L19 23l-1-2.5-2.5-1 2.5-1L19 16Z"/></svg>
               <span id="extract-button-label">Extract &amp; Sync Invoices</span>
             </button>
-            <button class="button sample-button" id="sample-button" type="button" title="Download a sample GST invoice PDF" hidden>
+            <button class="button sample-button" id="sample-button" type="button" title="Download and process a sample GST invoice PDF" hidden>
               <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5"/><path d="M4 17v3h16v-3"/></svg>
               <span>Sample Receipt</span>
             </button>
@@ -636,12 +647,12 @@
             <form class="settings-form" id="config-form">
               <label class="form-label" for="webhook-url">n8n Production Webhook URL</label>
               <input class="text-input" id="webhook-url" name="webhookUrl" type="url" inputmode="url" placeholder="https://your-n8n.example.com/webhook/billflow-extract" autocomplete="url" />
-              <div class="field-hint">Only HTTPS webhook URLs are accepted. For local testing, use localhost or a private IP.</div>
+              <div class="field-hint">Use HTTPS for production. HTTP is accepted only for localhost or 127.0.0.1 local development.</div>
               <label class="form-label" for="sheet-url">Google Sheet URL <span style="font-weight:400;color:#94a3b8">(optional)</span></label>
               <input class="text-input" id="sheet-url" name="sheetUrl" type="url" inputmode="url" placeholder="https://docs.google.com/spreadsheets/d/…" autocomplete="url" />
-              <label class="form-label" for="access-passcode">Access Passcode <span style="font-weight:400;color:#94a3b8">(required for live mode)</span></label>
+              <label class="form-label" for="access-passcode">Access Passcode <span style="font-weight:400;color:#94a3b8">(optional, if required by n8n)</span></label>
               <input class="text-input" id="access-passcode" name="accessPasscode" type="password" autocomplete="off" placeholder="Enter your prospect access passcode" />
-              <div class="field-hint">Kept only for this browser tab and sent to n8n in the <code>X-Access-Passcode</code> header. Configure n8n Webhook Header Auth with the same passcode; a browser-only check is not access control.</div>
+              <div class="field-hint">Kept only for this browser tab and sent in the <code>X-Access-Passcode</code> header only when provided. Enforce access on the n8n side; browser storage is not authentication.</div>
               <div class="modal-note">The webhook receives one file per request as <code>multipart/form-data</code> in the field <code>data</code>. Return the 10-field extraction JSON contract and configure CORS to allow this site.</div>
               <div class="modal-footer"><button class="button button-primary" type="submit">Save settings</button></div>
             </form>
@@ -723,6 +734,16 @@
           { date: "2026-11-24", vendor: "Blue Tokai Coffee Roasters", invoice_number: null, subtotal: 847.46, gst_tax: 152.54, total_amount: 1000, currency: "INR" },
           { date: null, vendor: "Local Stationery Store", invoice_number: null, subtotal: 580, gst_tax: null, total_amount: 580, currency: "INR", _needsReview: true }
         ];
+        const SAMPLE_DEMO_INVOICE = {
+          date: "2026-11-30",
+          vendor: "BillFlow Demo Supplies",
+          invoice_number: "BF-DEMO-001",
+          subtotal: 1000,
+          gst_tax: 180,
+          total_amount: 1180,
+          currency: "INR",
+          line_items: [{ description: "Professional services", quantity: 1, unit_price: 1000, amount: 1000 }]
+        };
 
         const $ = (selector) => document.querySelector(selector);
         const queue = [];
@@ -798,17 +819,35 @@
           try { parsed = new URL(value); } catch { return null; }
           if (parsed.username || parsed.password) return null;
           if (parsed.protocol === "https:") return parsed;
-          const localHost = /^(localhost|127(?:\.\d{1,3}){3}|\[::1\])$/i.test(parsed.hostname);
-          const privateIp = /^(10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2})$/i.test(parsed.hostname);
-          return allowLocal && parsed.protocol === "http:" && (localHost || privateIp) ? parsed : null;
+          const localHost = /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(parsed.hostname);
+          return allowLocal && parsed.protocol === "http:" && localHost ? parsed : null;
         }
 
         function safeDriveUrl(value) {
           const parsed = safeHttpUrl(value);
-          return parsed && parsed.hostname.toLowerCase() === "drive.google.com" ? parsed : null;
+          if (!parsed || parsed.hostname.toLowerCase() !== "drive.google.com") return null;
+          const pathId = parsed.pathname.match(/^\/file\/d\/([a-z0-9_-]{10,})/i)?.[1];
+          const queryId = parsed.searchParams.get("id");
+          const fileId = pathId || queryId;
+          return fileId && /^[a-z0-9_-]{10,}$/i.test(fileId)
+            ? new URL(`/file/d/${encodeURIComponent(fileId)}/view`, "https://drive.google.com")
+            : null;
+        }
+
+        function safeGoogleSheetUrl(value) {
+          const parsed = safeHttpUrl(value);
+          return parsed &&
+            parsed.hostname.toLowerCase() === "docs.google.com" &&
+            /^\/spreadsheets\/d\/[a-z0-9_-]+(?:\/|$)/i.test(parsed.pathname)
+            ? parsed
+            : null;
         }
 
         function showToast(title, message, type = "success") {
+          const statusBanner = $("#status-banner");
+          statusBanner.textContent = `${title}: ${message}`;
+          statusBanner.className = `status-banner${type === "error" ? " error" : type === "success" ? " success" : ""}`;
+          statusBanner.hidden = false;
           const toast = document.createElement("div");
           toast.className = `toast ${type}`;
           toast.setAttribute("role", type === "error" ? "alert" : "status");
@@ -872,7 +911,7 @@
 
         function statusClass(status) {
           if (status === "Extracting via AI...") return "status-processing";
-          if (status === "Synced to Sheets") return "status-synced";
+          if (status === "Synced to Sheets" || status === "Processed (Demo)") return "status-synced";
           if (status === "Needs Review") return "status-review";
           if (status === "Error") return "status-error";
           return "status-queued";
@@ -899,7 +938,8 @@
           list.replaceChildren();
           $("#queue-count").textContent = `${queue.length} ${queue.length === 1 ? "file" : "files"}`;
           const hasQueuedFiles = queue.some((entry) => entry.status === "Queued");
-          $("#extract-button").disabled = isProcessing || !hasQueuedFiles;
+          $("#extract-button").disabled = isProcessing || (queue.length > 0 && !hasQueuedFiles);
+          $("#sample-button").disabled = isProcessing;
           if (!isProcessing) {
             $("#extract-button-label").textContent = queue.length > 0 && !hasQueuedFiles
               ? "All files processed"
@@ -980,8 +1020,9 @@
           body.replaceChildren();
           $("#result-count").textContent = String(results.length);
           $("#results-empty").hidden = results.length > 0;
-          const successful = results.filter((result) => result.status === "Synced to Sheets");
+          const successful = results.filter((result) => result.status === "Synced to Sheets" || result.status === "Processed (Demo)");
           $("#kpi-count").textContent = successful.length.toLocaleString("en-IN");
+          $("#kpi-subtotal").textContent = formatMoney(successful.reduce((sum, item) => sum + (Number(item.subtotal) || 0), 0));
           $("#kpi-gst").textContent = formatMoney(successful.reduce((sum, item) => sum + (Number(item.gst_tax) || 0), 0));
           $("#kpi-total").textContent = formatMoney(successful.reduce((sum, item) => sum + (Number(item.total_amount) || 0), 0));
           $("#updated-label").textContent = results.length ? "Results are saved on this device" : "Your results will appear here";
@@ -1068,7 +1109,7 @@
             row.append(fileCell);
             const statusCell = document.createElement("td");
             const badge = document.createElement("span");
-            badge.className = `status ${result.status === "Synced to Sheets" ? "status-synced" : "status-review"}`;
+            badge.className = `status ${statusClass(result.status)}`;
             badge.textContent = result.status;
             statusCell.append(badge);
             row.append(statusCell);
@@ -1079,8 +1120,8 @@
 
         function updateSheetLink() {
           const link = $("#sheet-button");
-          const url = safeHttpUrl(readConfig().sheetUrl);
-          if (url && /(^|\.)docs\.google\.com$/i.test(url.hostname)) {
+          const url = safeGoogleSheetUrl(readConfig().sheetUrl);
+          if (url) {
             link.href = url.href;
             link.removeAttribute("aria-disabled");
             link.title = "Open configured Google Sheet in a new tab";
@@ -1118,10 +1159,34 @@
           const number = (input) => {
             if (input === null || input === undefined || input === "") return null;
             if (typeof input === "number") return Number.isFinite(input) ? input : null;
-            const parsed = Number(String(input).replace(/[₹$€£,\s]/g, ""));
-            return Number.isFinite(parsed) ? parsed : null;
+            const text = String(input).trim();
+            if (!text || /^null$/i.test(text)) return null;
+            const negative = /^\(.*\)$/.test(text);
+            const normalized = text.replace(/\b(?:INR|USD|EUR|GBP)\b/gi, "").replace(/[₹$€£,\s()]/g, "");
+            const parsed = Number(normalized);
+            return Number.isFinite(parsed) ? (negative ? -Math.abs(parsed) : parsed) : null;
           };
-          const date = text(value(["date", "Date", "invoice_date"]));
+          const rawDate = text(value(["date", "Date", "invoice_date"]));
+          const normalizeDate = (input) => {
+            if (!input) return null;
+            let match = input.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+            if (match) {
+              const normalized = `${match[1]}-${match[2].padStart(2, "0")}-${match[3].padStart(2, "0")}`;
+              const parsed = new Date(`${normalized}T00:00:00Z`);
+              return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === normalized ? normalized : null;
+            }
+            match = input.match(/^(\d{1,2})[\s./-]+([A-Za-z]+)[,\s-]+(\d{4})$/);
+            if (match) {
+              const months = { jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4, may: 5, jun: 6, june: 6, jul: 7, july: 7, aug: 8, august: 8, sep: 9, sept: 9, september: 9, oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12 };
+              const month = months[match[2].toLowerCase()];
+              if (!month) return null;
+              return normalizeDate(`${match[3]}-${month}-${match[1]}`);
+            }
+            match = input.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
+            if (match) return normalizeDate(`${match[3]}-${match[2]}-${match[1]}`);
+            return null;
+          };
+          const date = normalizeDate(rawDate);
           const vendor = text(value(["vendor", "Vendor", "vendor_name", "supplier"]));
           const invoiceNumber = text(value(["invoice_number", "Invoice_Number", "invoiceNumber", "invoice_no"]));
           const subtotal = number(value(["subtotal", "Subtotal", "sub_total"]));
@@ -1143,7 +1208,11 @@
           const generatedName = `${validDate ? date : "Needs_Review"}_${safeVendor}${total === null ? "" : `_${total.toFixed(2)}`}${extension ? `.${extension}` : ""}`;
           const renamedFile = text(value(["renamedFile", "renamed_file", "safeFileName", "file_name"])) || generatedName;
           const driveFileLink = text(value(["drive_link", "driveLink", "driveFileLink", "drive_file_link", "fileLink", "webViewLink"]));
+          const driveFileId = text(value(["drive_file_id", "driveFileId", "file_id", "fileId"]));
+          const normalizedDriveLink = safeDriveUrl(driveFileLink)?.href ||
+            (/^[a-z0-9_-]{10,}$/i.test(driveFileId || "") ? `https://drive.google.com/file/d/${encodeURIComponent(driveFileId)}/view` : null);
           const raw = value(["raw", "extraction", "extracted_data"]) ?? data;
+          const lineItems = Array.isArray(value(["line_items", "lineItems", "items"])) ? value(["line_items", "lineItems", "items"]).slice(0, 200) : [];
           return {
             id: makeId(),
             sessionId: SESSION_ID,
@@ -1154,9 +1223,10 @@
             gst_tax: gstTax,
             total_amount: total,
             currency,
+            line_items: lineItems,
             fileName: originalFileName,
             renamedFile,
-            driveFileLink: safeDriveUrl(driveFileLink)?.href || null,
+            driveFileLink: normalizedDriveLink,
             status: needsReview ? "Needs Review" : "Synced to Sheets",
             reviewReason: text(value(["review_reason", "reviewReason"])) || (!complete ? "Some required fields could not be read with confidence." : null),
             raw,
@@ -1164,8 +1234,8 @@
           };
         }
 
-        function createDemoRecord(file, index) {
-          const template = DEMO_INVOICES[index % DEMO_INVOICES.length];
+        function createDemoRecord(file, index, demoInvoice = null) {
+          const template = demoInvoice || DEMO_INVOICES[index % DEMO_INVOICES.length];
           const { _needsReview, ...invoice } = template;
           const vendorPart = (invoice.vendor || "Unclear_Receipt").replace(/[^a-z0-9]+/gi, "_").replace(/^_|_$/g, "");
           const renamedFile = `${invoice.date || "Needs_Review"}_${vendorPart}${invoice.total_amount === null ? "" : `_${Number(invoice.total_amount).toFixed(2)}`}.${fileExtension(file.name)}`;
@@ -1176,7 +1246,8 @@
             fileName: file.name,
             renamedFile,
             driveFileLink: null,
-            status: _needsReview ? "Needs Review" : "Synced to Sheets",
+            line_items: Array.isArray(invoice.line_items) ? invoice.line_items : [],
+            status: _needsReview ? "Needs Review" : "Processed (Demo)",
             reviewReason: _needsReview ? "The sample receipt is intentionally incomplete so you can preview the review flow." : null,
             raw: { ...invoice },
             createdAt: new Date().toISOString()
@@ -1186,7 +1257,6 @@
         async function sendToWebhook(file, webhookUrl, accessPasscode) {
           const target = safeHttpUrl(webhookUrl, { allowLocal: true });
           if (!target) throw new Error("The saved webhook URL is invalid. Use HTTPS, or localhost for local development.");
-          if (!accessPasscode) throw new Error("Enter the live access passcode in Settings & Webhook before processing.");
           const form = new FormData();
           form.append("data", file, file.name);
           const controller = new AbortController();
@@ -1198,7 +1268,9 @@
               method: "POST",
               body: form,
               signal: controller.signal,
-              headers: { Accept: "application/json", "X-Access-Passcode": accessPasscode },
+              headers: accessPasscode
+                ? { Accept: "application/json", "X-Access-Passcode": accessPasscode }
+                : { Accept: "application/json" },
               credentials: "omit",
               cache: "no-store",
               redirect: "error"
@@ -1223,7 +1295,11 @@
         }
 
         async function processQueue() {
-          if (isProcessing || !queue.some((entry) => entry.status === "Queued")) return;
+          if (isProcessing) return;
+          if (!queue.some((entry) => entry.status === "Queued")) {
+            showToast("Nothing to extract yet", "Add an invoice to the file queue before starting extraction.", "info");
+            return;
+          }
           const config = readConfig();
           if (!isDemo) {
             const endpoint = safeHttpUrl(config.webhookUrl, { allowLocal: true });
@@ -1232,14 +1308,9 @@
               openConfig();
               return;
             }
-            if (!readAccessPasscode()) {
-              showToast("Live access passcode required", "Enter your prospect passcode before triggering the live webhook.", "error");
-              openConfig();
-              $("#access-passcode").focus();
-              return;
-            }
           }
           isProcessing = true;
+          $("#demo-toggle").disabled = true;
           $("#extract-button-label").textContent = "Processing invoices…";
           renderQueue();
           let completed = 0;
@@ -1254,7 +1325,7 @@
               let record;
               if (isDemo) {
                 await new Promise((resolve) => window.setTimeout(resolve, 1500));
-                record = createDemoRecord(entry.file, demoStartIndex + completed);
+                record = createDemoRecord(entry.file, demoStartIndex + completed, entry.demoInvoice);
               } else {
                 record = await sendToWebhook(entry.file, config.webhookUrl, accessPasscode);
               }
@@ -1294,11 +1365,12 @@
             renderQueue();
           }
           isProcessing = false;
+          $("#demo-toggle").disabled = false;
           $("#extract-button-label").textContent = "Extract & Sync Invoices";
           renderQueue();
         }
 
-        function addFiles(fileList) {
+        function addFiles(fileList, { demoInvoice = null } = {}) {
           const accepted = [];
           for (const file of Array.from(fileList || [])) {
             if (!isSupportedFile(file)) {
@@ -1313,7 +1385,7 @@
               showToast("File is too large", `${file.name} exceeds the 15 MB per-file limit.`, "error");
               continue;
             }
-            accepted.push({ id: makeId(), file, status: "Queued" });
+            accepted.push({ id: makeId(), file, status: "Queued", ...(demoInvoice ? { demoInvoice } : {}) });
           }
           if (accepted.length) {
             queue.push(...accepted);
@@ -1327,12 +1399,13 @@
             showToast("Nothing to export yet", "Process an invoice first, then download your CSV.", "info");
             return;
           }
-          const headers = ["Date", "Vendor", "Invoice_Number", "Subtotal", "GST_Tax", "Total_Amount", "Currency", "Drive_File_Link", "Status", "File_Name", "Review_Reason"];
+          const headers = ["Date", "Vendor", "Invoice_Number", "Subtotal", "GST_Tax", "Total_Amount", "Currency", "Line_Items_JSON", "Drive_File_Link", "Status", "File_Name", "Review_Reason"];
           const lines = [
             headers.map(escapeCsv).join(","),
             ...results.map((result) => [
               result.date, result.vendor, result.invoice_number, result.subtotal, result.gst_tax,
-              result.total_amount, result.currency, result.driveFileLink, result.status, result.renamedFile || result.fileName, result.reviewReason
+              result.total_amount, result.currency, JSON.stringify(result.line_items || []), result.driveFileLink,
+              result.status, result.renamedFile || result.fileName, result.reviewReason
             ].map(escapeCsv).join(","))
           ];
           const blob = new Blob(["\uFEFF", lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
@@ -1421,16 +1494,29 @@
         }
 
         function downloadSampleReceipt() {
-          if (!isDemo) return;
-          const url = URL.createObjectURL(buildSampleReceiptPdf());
+          if (!isDemo) {
+            showToast("Demo Mode is off", "Turn on Demo Mode to generate and process the local sample invoice.", "info");
+            return;
+          }
+          if (isProcessing) {
+            showToast("Invoice processing in progress", "Wait for the current queue to finish before adding the sample.", "info");
+            return;
+          }
+          const sampleBlob = buildSampleReceiptPdf();
+          const sampleFile = new File([sampleBlob], "BillFlow-Sample-GST-Invoice.pdf", {
+            type: "application/pdf",
+            lastModified: Date.now()
+          });
+          const url = URL.createObjectURL(sampleBlob);
           const anchor = document.createElement("a");
           anchor.href = url;
-          anchor.download = "BillFlow-Sample-GST-Invoice.pdf";
+          anchor.download = sampleFile.name;
           document.body.append(anchor);
           anchor.click();
           anchor.remove();
           window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-          showToast("Sample invoice downloaded", "Upload BillFlow-Sample-GST-Invoice.pdf to try the demo.");
+          addFiles([sampleFile], { demoInvoice: SAMPLE_DEMO_INVOICE });
+          processQueue();
         }
 
         function detailTile(label, value) {
@@ -1471,6 +1557,7 @@
             detailTile("Status", result.status),
             ...(duplicateCount > 1 ? [detailTile("Duplicate check", "Possible duplicate in this session")] : []),
             ...(mathMismatch ? [detailTile("Math check", "Subtotal + GST differs from total by more than ₹1.00")] : []),
+            ...(Array.isArray(result.line_items) && result.line_items.length ? [detailTile("Line items", JSON.stringify(result.line_items))] : []),
             ...(result.reviewReason ? [detailTile("Review note", result.reviewReason)] : [])
           );
           const fileLink = $("#drawer-file-link");
@@ -1548,14 +1635,14 @@
             return;
           }
           if (webhookUrl && !safeHttpUrl(webhookUrl, { allowLocal: true })) {
-            showToast("Invalid webhook URL", "Use an HTTPS URL, or localhost/private IP for local testing.", "error");
+            showToast("Invalid webhook URL", "Use an HTTPS URL, or localhost for local testing.", "error");
             $("#webhook-url").focus();
             return;
           }
           if (sheetUrl) {
-            const parsedSheet = safeHttpUrl(sheetUrl);
-            if (!parsedSheet || !/(^|\.)docs\.google\.com$/i.test(parsedSheet.hostname)) {
-              showToast("Invalid Google Sheet URL", "Use a secure Google Sheets URL from docs.google.com.", "error");
+            const parsedSheet = safeGoogleSheetUrl(sheetUrl);
+            if (!parsedSheet) {
+              showToast("Invalid Google Sheet URL", "Use an HTTPS Google Sheets link in the format docs.google.com/spreadsheets/d/…", "error");
               $("#sheet-url").focus();
               return;
             }
@@ -1605,10 +1692,14 @@
         });
         $("#clear-button").addEventListener("click", () => {
           if (!results.length) {
-            showToast("No results to clear", "Your extraction results are already empty.", "info");
+            showToast("Nothing to clear yet", "Your extraction results are already empty.", "info");
             return;
           }
           if (!window.confirm("Clear all saved invoice results from this browser? This does not delete files or rows from Google Drive or Sheets.")) return;
+          if ($("#detail-drawer").classList.contains("is-open")) {
+            closeDrawer();
+            $("#clear-button").focus();
+          }
           results = [];
           saveResults();
           renderResults();
